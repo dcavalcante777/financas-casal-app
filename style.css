@@ -161,6 +161,8 @@ h3.who{display:flex;align-items:center;gap:8px}
 .paid.late{border-color:#fecaca;color:var(--red);background:var(--rbg)}
 .alarm{display:flex;align-items:center;gap:4px;font-size:14px}
 .alarm select{width:auto;padding:5px 8px;font-size:12px;border-radius:99px}
+.mvform{margin-top:12px;padding:12px;background:var(--bg);border-radius:12px}
+.pot .li .m b{font-size:14px}
 /* ajustes */
 .fld{display:block;margin-bottom:10px;font-size:13px;color:var(--mut)}
 .fld input{margin-top:4px}

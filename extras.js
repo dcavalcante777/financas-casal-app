@@ -52,7 +52,9 @@ function reserveCard(k) {
     <div class="bar"><i style="width:${ratePct * 100}%;background:${r.rate >= rateTarget ? "#16a34a" : "#d97706"}"></i></div>
     <div class="line" style="margin-top:10px"><span>Reserva acumulada${c.reserveGoal ? ` · meta ${brl(c.reserveGoal)}` : ""}</span><b>${brl(r.acc)}</b></div>
     ${c.reserveGoal ? `<div class="bar"><i style="width:${goalPct * 100}%;background:#2563eb"></i></div><p class="note">${pct(goalPct)} da meta. ${eta}</p>`
-      : `<p class="note">Defina uma meta de reserva em Ajustes para acompanhar o progresso.</p>`}</div>`;
+      : `<p class="note">Defina uma meta de reserva em Ajustes para acompanhar o progresso.</p>`}
+    <div class="line" style="margin-top:6px"><span>💰 Guardado em poupanças</span><b>${brl(totalSaved())}</b></div>
+    <button class="btn ghost sm" style="margin-top:6px" data-act="gosave">Ver poupança e reservas de emergência</button></div>`;
 }
 
 /* ---------- alertas de vencimento ---------- */

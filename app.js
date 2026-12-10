@@ -14,6 +14,8 @@ const defaults = () => ({
   wishes: [], // lista de desejos
   shop: [],   // lista de mercado
   bills: [],  // contas fixas da casa (modelos: luz, água, aluguel…)
+  savings: [], // cofrinhos: poupança, reserva de emergência, objetivos
+  moves: [],   // depósitos (+) e retiradas (−) dos cofrinhos
   goals: {},
   dead: {},   // lançamentos excluídos (id -> quando), necessário para sincronizar exclusões
   mu: 0       // quando categorias/metas/ajustes mudaram pela última vez
@@ -24,7 +26,7 @@ let S = load();
 const today = new Date();
 const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 const ui = { view: "dash", month: ym(today), year: today.getFullYear(), q: "", fType: "", fWho: "",
-  houseEdit: false, pendingBill: null, listTab: "shop", afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
+  goalTab: "spend", moveFor: null, potOpen: {}, houseEdit: false, pendingBill: null, listTab: "shop", afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.tx) return { ...defaults(), ...s }; } catch (e) {}
@@ -33,7 +35,7 @@ function load() {
 
 /* ---------- carimbo de alterações + mesclagem (sincronização) ---------- */
 const metaOf = () => JSON.stringify([S.settings, S.cats, S.goals]);
-const COLLS = ["tx", "wishes", "shop", "bills"]; // coleções sincronizadas item a item
+const COLLS = ["tx", "wishes", "shop", "bills", "savings", "moves"]; // coleções sincronizadas item a item
 function initSig() {
   sig = {};
   COLLS.forEach(c => (S[c] || []).forEach(t => { const { u, ...r } = t; sig[t.id] = JSON.stringify(r); }));
@@ -163,7 +165,7 @@ function lineChart(rows) {
 }
 
 /* ---------- views ---------- */
-const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas de gasto mensal", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
+const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas e poupança", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
 
 function render() {
   ensureBillTx([ym(today), shiftMonth(ym(today), 1), ...(ui.view === "house" ? [ui.month] : [])]);
@@ -174,7 +176,7 @@ function render() {
   $("#period").innerHTML = yearView
     ? `<button data-act="prev">‹</button><b>${ui.year}</b><button data-act="next">›</button>`
     : `<button data-act="prev">‹</button><b>${monthLabel(ui.month)}</b><button data-act="next">›</button>`;
-  $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vGoals, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
+  $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
   updateBell();
 }
 
@@ -352,6 +354,15 @@ function demo() {
   }
   S.goals = { Mercado: 1500, Restaurante: 300, Lazer: 250, Transporte: 500 };
   S.settings.reserveGoal = 30000; S.settings.saveRate = 20;
+  // cofrinhos de exemplo
+  const pot = (n, kind, who, goal, deposits) => {
+    const p = { id: uid(), name: n, kind, who, goal, icon: POT_KINDS[kind][0] }; S.savings.push(p);
+    deposits.forEach(([m, v, note]) => S.moves.push({ id: uid(), sav: p.id, amount: v, date: `${y}-${String(Math.min(12, m)).padStart(2, "0")}-05`, note: note || "" }));
+  };
+  pot("Reserva da Ana", "emergency", "0", 0, [[1, 4000, "Saldo inicial"], [4, 800], [7, 800], [10, 800]]);
+  pot("Reserva do Bruno", "emergency", "1", 0, [[1, 2500, "Saldo inicial"], [5, 600], [9, 600]]);
+  pot("Poupança do casal", "free", "2", 0, [[1, 6000, "Saldo inicial"], [6, 1000], [11, -500, "Conserto do carro"]]);
+  pot("Viagem", "goal", "2", 8000, [[3, 1500], [8, 1500]]);
   // contas fixas da casa + lançamentos ligados a elas (meses passados e atual)
   const mkBill = (n, icon, day, cat, amount) => { const b = { id: uid(), name: n, icon, day, cat, amount, who: "2", from: `${y}-01`, alarm: DEFAULT_ALARM }; S.bills.push(b); return b; };
   const bl = [mkBill("Aluguel", "🏠", 10, "Moradia", 2300), mkBill("Condomínio", "🏢", 5, "Moradia", 480),
@@ -388,6 +399,33 @@ document.addEventListener("click", e => {
   else if (a === "toggle") { const t = S.tx.find(x => x.id === el.dataset.id); t.paid = !t.paid; save(); render(); }
   else if (a === "setmonth") { ui.month = el.dataset.k; ui.year = +ui.month.slice(0, 4); render(); }
   else if (a === "reptab") { ui.repTab = el.dataset.t; render(); }
+  else if (a === "goaltab") { ui.goalTab = el.dataset.t; render(); }
+  else if (a === "gosave") { ui.view = "goals"; ui.goalTab = "save"; render(); scrollTo(0, 0); }
+  else if (a === "savadd") {
+    const n = $("#potName").value.trim(); if (!n) return $("#potName").focus();
+    const kind = $("#potKind").value, p = { id: uid(), name: n, kind, who: $("#potWho").value, goal: parseFloat($("#potGoal").value) || 0, icon: POT_KINDS[kind][0] };
+    S.savings.push(p);
+    const init = parseFloat($("#potInit").value) || 0;
+    if (init > 0) S.moves.push({ id: uid(), sav: p.id, amount: init, date: todayStr, note: "Saldo inicial" });
+    save(); render();
+  }
+  else if (a === "savmove") { ui.moveFor = { id: el.dataset.id, k: el.dataset.k }; render(); const i = $("#moveAmt"); if (i) i.focus(); }
+  else if (a === "savmovecancel") { ui.moveFor = null; render(); }
+  else if (a === "savmoveok") {
+    const mv = ui.moveFor, p = S.savings.find(x => x.id === mv.id), v = parseFloat($("#moveAmt").value);
+    if (!(v > 0)) return $("#moveAmt").focus();
+    if (mv.k === "out" && v > potBal(p) + 0.005) return alert("Valor maior que o saldo do cofrinho (" + brl(potBal(p)) + ").");
+    S.moves.push({ id: uid(), sav: p.id, amount: mv.k === "out" ? -v : v, date: $("#moveDate").value || todayStr, note: $("#moveNote").value.trim() });
+    ui.moveFor = null; save(); render();
+  }
+  else if (a === "savhist") { ui.potOpen[el.dataset.id] = !ui.potOpen[el.dataset.id]; render(); }
+  else if (a === "movedel") { if (confirm("Remover esta movimentação?")) { S.moves = S.moves.filter(m => m.id !== el.dataset.id); save(); render(); } }
+  else if (a === "savdel") {
+    const p = S.savings.find(x => x.id === el.dataset.id);
+    if (confirm(`Excluir o cofrinho "${p.name}" (${brl(potBal(p))}) e todo o histórico dele?`)) {
+      S.moves = S.moves.filter(m => m.sav !== p.id); S.savings = S.savings.filter(x => x.id !== p.id); save(); render();
+    }
+  }
   else if (a === "houseedit") { ui.houseEdit = !ui.houseEdit; render(); }
   else if (a === "houseseed") {
     BILL_DEFAULTS.forEach(([n, icon, day, cat]) => S.bills.push({ id: uid(), name: n, icon, day, cat, amount: 0, who: "2", from: ym(today), alarm: DEFAULT_ALARM }));
@@ -484,7 +522,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
-  const m = { billName: "billAddBtn", billAmount: "billAddBtn", shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
+  const m = { potName: "potAddBtn", moveAmt: "moveOk", moveNote: "moveOk", billName: "billAddBtn", billAmount: "billAddBtn", shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
   if (m) { e.preventDefault(); document.getElementById(m).click(); }
 });
 document.addEventListener("change", e => {
@@ -502,6 +540,7 @@ document.addEventListener("change", e => {
     else if (f === "alarm") b.alarm = parseInt(t.value);
     save(); render();
   }
+  else if (t.id === "emMonths") { S.settings.emergencyMonths = Math.min(36, Math.max(1, parseInt(t.value) || 6)); save(); render(); }
   else if (t.id === "reserveGoal") { S.settings.reserveGoal = Math.max(0, parseFloat(t.value) || 0); save(); render(); }
   else if (t.id === "saveRate") { S.settings.saveRate = Math.min(100, Math.max(0, parseFloat(t.value) || 0)); save(); render(); }
   else if (t.id === "alertOn") { S.settings.alertsOn = t.checked; save(); updateBell(); }
