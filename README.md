@@ -21,3 +21,5 @@ Sincronização automática entre os dois celulares exigiria um backend (ex.: Fi
 - Metas de gasto mensal por categoria, com barra de progresso.
 - Resumo do ano: totais, taxa de poupança, médias, mês mais caro/econômico, categoria que mais pesa, maior despesa, gráfico mensal, evolução do saldo e tabela mês a mês.
 - Backup em JSON e dados de exemplo (Ajustes → Carregar exemplo).
+
+Publicação no GitHub Pages.v
