@@ -57,12 +57,18 @@ function reserveCard(k) {
 
 /* ---------- alertas de vencimento ---------- */
 const daysBetween = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5);
+// Janela de alerta de uma conta: o alarme da própria conta da casa (se tiver) ou o padrão global.
+// Retorna null quando a conta está "sem alarme".
+function alertWindow(t, c) {
+  const b = t.bill && S.bills.find(x => x.id === t.bill);
+  if (b && b.alarm !== undefined && b.alarm !== null) return b.alarm < 0 ? null : b.alarm;
+  return Math.max(...c.alertDays);
+}
 function dueAlerts() {
   const c = cfg(); if (!c.alertsOn) return [];
-  const max = Math.max(...c.alertDays);
   return S.tx.filter(t => t.type === "exp" && !t.paid)
-    .map(t => ({ t, d: daysBetween(todayStr, t.date) }))
-    .filter(x => x.d <= max && x.d >= -90)
+    .map(t => ({ t, d: daysBetween(todayStr, t.date), w: alertWindow(t, c) }))
+    .filter(x => x.w !== null && x.d <= x.w && x.d >= -90)
     .sort((a, b) => a.d - b.d);
 }
 const dueLabel = d => d < 0 ? `venceu há ${-d} ${d === -1 ? "dia" : "dias"}` : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : `vence em ${d} dias`;
@@ -91,8 +97,10 @@ function runNotifications() {
   let seen = {};
   try { seen = JSON.parse(localStorage.getItem("financas-notified")) || {}; } catch (e) {}
   if (seen.day !== todayStr) seen = { day: todayStr, keys: {} };
-  dueAlerts().forEach(({ t, d }) => {
-    if (!(d < 0 || c.alertDays.includes(d)) || seen.keys[t.id]) return;
+  dueAlerts().forEach(({ t, d, w }) => {
+    const own = t.bill && S.bills.some(x => x.id === t.bill && x.alarm !== undefined && x.alarm !== null); // alarme próprio da conta
+    const fire = d < 0 || (own ? (d === w || d === 0) : c.alertDays.includes(d));
+    if (!fire || seen.keys[t.id]) return;
     seen.keys[t.id] = 1;
     const title = `Conta ${dueLabel(d)}`, opts = { body: `${t.desc} · ${brl(t.amount)}`, icon: "icon.svg", tag: t.id };
     if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => new Notification(title, opts));

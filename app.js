@@ -166,6 +166,7 @@ function lineChart(rows) {
 const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas de gasto mensal", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
 
 function render() {
+  ensureBillTx([ym(today), shiftMonth(ym(today), 1), ...(ui.view === "house" ? [ui.month] : [])]);
   $("#title").textContent = TITLES[ui.view];
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === (ui.view === "cats" ? "settings" : ui.view)));
   const yearView = ui.view === "year" && ui.repTab === "geral", settings = ["settings", "cats", "lists"].includes(ui.view);
@@ -306,8 +307,11 @@ form.addEventListener("submit", () => {
     for (let i = 0; i < n; i++) {
       const last = new Date(Y, M - 1 + i + 1, 0).getDate(), dd = new Date(Y, M - 1 + i, Math.min(D, last));
       const date = dd.getFullYear() + "-" + String(dd.getMonth() + 1).padStart(2, "0") + "-" + String(dd.getDate()).padStart(2, "0");
+      // lançamento de uma conta da casa usa id fixo (conta+mês): evita duplicar entre aparelhos
+      const fixedId = d.bill && i === 0 ? billTxId({ id: d.bill }, date.slice(0, 7)) : null;
+      if (fixedId) S.tx = S.tx.filter(t => t.id !== fixedId);
       S.tx.push({
-        ...d, id: uid(), date, paid: i === 0 ? d.paid : false,
+        ...d, id: fixedId || uid(), date, paid: i === 0 ? d.paid : false,
         ...(rep === "inst" && n > 1 ? { inst: i + 1, instTotal: n, grp } : {}),
         ...(rep === "fixed" ? { fixed: true, grp } : {})
       });
@@ -349,7 +353,7 @@ function demo() {
   S.goals = { Mercado: 1500, Restaurante: 300, Lazer: 250, Transporte: 500 };
   S.settings.reserveGoal = 30000; S.settings.saveRate = 20;
   // contas fixas da casa + lançamentos ligados a elas (meses passados e atual)
-  const mkBill = (n, icon, day, cat, amount) => { const b = { id: uid(), name: n, icon, day, cat, amount, who: "2" }; S.bills.push(b); return b; };
+  const mkBill = (n, icon, day, cat, amount) => { const b = { id: uid(), name: n, icon, day, cat, amount, who: "2", from: `${y}-01`, alarm: DEFAULT_ALARM }; S.bills.push(b); return b; };
   const bl = [mkBill("Aluguel", "🏠", 10, "Moradia", 2300), mkBill("Condomínio", "🏢", 5, "Moradia", 480),
     mkBill("Luz", "💡", 10, "Contas (luz/água/internet)", 260), mkBill("Água", "🚰", 12, "Contas (luz/água/internet)", 95),
     mkBill("Internet", "🌐", 20, "Contas (luz/água/internet)", 120), mkBill("Gás", "🔥", 15, "Contas (luz/água/internet)", 110)];
@@ -386,15 +390,23 @@ document.addEventListener("click", e => {
   else if (a === "reptab") { ui.repTab = el.dataset.t; render(); }
   else if (a === "houseedit") { ui.houseEdit = !ui.houseEdit; render(); }
   else if (a === "houseseed") {
-    BILL_DEFAULTS.forEach(([n, icon, day, cat]) => S.bills.push({ id: uid(), name: n, icon, day, cat, amount: 0, who: "2" }));
+    BILL_DEFAULTS.forEach(([n, icon, day, cat]) => S.bills.push({ id: uid(), name: n, icon, day, cat, amount: 0, who: "2", from: ym(today), alarm: DEFAULT_ALARM }));
     save(); render();
   }
   else if (a === "billadd") {
     const n = $("#billName").value.trim(); if (!n) return $("#billName").focus();
-    S.bills.push({ id: uid(), name: n, icon: "🧾", day: parseInt($("#billDay").value) || 10, cat: S.cats.some(c => c.name === "Contas (luz/água/internet)") ? "Contas (luz/água/internet)" : "", amount: parseFloat($("#billAmount").value) || 0, who: "2" });
+    const d = $("#billDate").value; if (!d) return alert("Informe a data de vencimento.");
+    S.bills.push({ id: uid(), name: n, icon: "🧾", day: +d.slice(8), from: d.slice(0, 7), cat: defaultBillCat(), amount: parseFloat($("#billAmount").value) || 0, who: "2", alarm: parseInt($("#billAlarm").value) });
+    ui.houseEdit = false; ui.month = d.slice(0, 7) < ym(today) ? ui.month : d.slice(0, 7);
     save(); render();
   }
-  else if (a === "billdel") { if (confirm("Remover esta conta da lista? Os lançamentos já feitos continuam.")) { S.bills = S.bills.filter(b => b.id !== el.dataset.id); save(); render(); } }
+  else if (a === "billdel") {
+    if (confirm("Remover esta despesa da lista? Os meses já pagos continuam no histórico; os próximos meses ainda não pagos são removidos.")) {
+      const id = el.dataset.id, cur = ym(today);
+      S.tx = S.tx.filter(t => !(t.bill === id && !t.paid && t.date.slice(0, 7) >= cur));
+      S.bills = S.bills.filter(b => b.id !== id); save(); render();
+    }
+  }
   else if (a === "billlaunch") {
     const b = S.bills.find(x => x.id === el.dataset.id);
     ui.pendingBill = b.id;
@@ -472,7 +484,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
-  const m = { shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
+  const m = { billName: "billAddBtn", billAmount: "billAddBtn", shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
   if (m) { e.preventDefault(); document.getElementById(m).click(); }
 });
 document.addEventListener("change", e => {
@@ -483,10 +495,12 @@ document.addEventListener("change", e => {
   else if (t.dataset.catoff !== undefined) { S.cats[+t.dataset.catoff].off = !t.checked; save(); render(); }
   else if (t.dataset.bill) {
     const b = S.bills.find(x => x.id === t.dataset.bill), f = t.dataset.f;
-    if (f === "name") b.name = t.value.trim() || b.name;
-    else if (f === "amount") b.amount = parseFloat(t.value) || 0;
-    else if (f === "day") b.day = Math.min(31, Math.max(1, parseInt(t.value) || 1));
-    save();
+    const cur = ym(today), future = S.tx.filter(x => x.bill === b.id && !x.paid && x.date.slice(0, 7) >= cur); // meses futuros ainda não pagos
+    if (f === "name") { b.name = t.value.trim() || b.name; future.forEach(x => { x.desc = b.name; }); }
+    else if (f === "amount") { b.amount = parseFloat(t.value) || 0; future.forEach(x => { x.amount = b.amount; }); }
+    else if (f === "day") { b.day = Math.min(31, Math.max(1, parseInt(t.value) || 1)); future.forEach(x => { x.date = billDate(x.date.slice(0, 7), b.day); }); }
+    else if (f === "alarm") b.alarm = parseInt(t.value);
+    save(); render();
   }
   else if (t.id === "reserveGoal") { S.settings.reserveGoal = Math.max(0, parseFloat(t.value) || 0); save(); render(); }
   else if (t.id === "saveRate") { S.settings.saveRate = Math.min(100, Math.max(0, parseFloat(t.value) || 0)); save(); render(); }
