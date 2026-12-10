@@ -143,6 +143,7 @@ function vCats() {
   const list = S.cats.map((c, i) => `<div class="catrow2 ${c.off ? "off" : ""}">
       <span class="cico sm" style="background:${c.color}22">${c.icon || "🏷️"}</span>
       <div class="m"><b>${esc(c.name)}</b><small>${c.type === "inc" ? "Receita" : "Despesa"}</small></div>
+      ${c.type === "exp" ? `<button class="ib ${isHouseCat(c.name) ? "" : "dim"}" data-act="cathouse" data-i="${i}" title="Despesa da casa (aparece na aba Casa)" aria-label="Despesa da casa">🏠</button>` : ""}
       <label class="sw" title="Ativar/desativar"><input type="checkbox" data-catoff="${i}" ${c.off ? "" : "checked"}><i></i></label>
       <button class="ib" data-act="editcat" data-i="${i}" aria-label="Editar">✏️</button>
       <button class="ib" data-act="delcat" data-i="${i}" aria-label="Excluir">🗑️</button></div>`).join("");

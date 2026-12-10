@@ -13,6 +13,7 @@ const defaults = () => ({
   tx: [],
   wishes: [], // lista de desejos
   shop: [],   // lista de mercado
+  bills: [],  // contas fixas da casa (modelos: luz, água, aluguel…)
   goals: {},
   dead: {},   // lançamentos excluídos (id -> quando), necessário para sincronizar exclusões
   mu: 0       // quando categorias/metas/ajustes mudaram pela última vez
@@ -23,7 +24,7 @@ let S = load();
 const today = new Date();
 const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 const ui = { view: "dash", month: ym(today), year: today.getFullYear(), q: "", fType: "", fWho: "",
-  listTab: "shop", afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
+  houseEdit: false, pendingBill: null, listTab: "shop", afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.tx) return { ...defaults(), ...s }; } catch (e) {}
@@ -32,7 +33,7 @@ function load() {
 
 /* ---------- carimbo de alterações + mesclagem (sincronização) ---------- */
 const metaOf = () => JSON.stringify([S.settings, S.cats, S.goals]);
-const COLLS = ["tx", "wishes", "shop"]; // coleções sincronizadas item a item
+const COLLS = ["tx", "wishes", "shop", "bills"]; // coleções sincronizadas item a item
 function initSig() {
   sig = {};
   COLLS.forEach(c => (S[c] || []).forEach(t => { const { u, ...r } = t; sig[t.id] = JSON.stringify(r); }));
@@ -116,7 +117,10 @@ const todayStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padSta
 const inMonth = k => S.tx.filter(t => t.date.startsWith(k));
 const sum = (arr, type) => arr.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0);
 const totals = arr => ({ inc: sum(arr, "inc"), exp: sum(arr, "exp") });
-const accumulated = k => S.settings.initial + S.tx.filter(t => t.date.slice(0, 7) <= k).reduce((a, t) => a + (t.type === "inc" ? t.amount : -t.amount), 0);
+// Saldo inicial de cada pessoa (compatível com o formato antigo, que tinha um valor só)
+const initials = () => Array.isArray(S.settings.initials) ? S.settings.initials.map(v => +v || 0) : [+S.settings.initial || 0, 0];
+const initialTotal = () => initials().reduce((a, b) => a + b, 0);
+const accumulated = k => initialTotal() + S.tx.filter(t => t.date.slice(0, 7) <= k).reduce((a, t) => a + (t.type === "inc" ? t.amount : -t.amount), 0);
 const share = (t, i) => +t.who === i ? t.amount : +t.who === 2 ? t.amount / 2 : 0;
 function byCategory(arr, type) {
   const m = {};
@@ -159,7 +163,7 @@ function lineChart(rows) {
 }
 
 /* ---------- views ---------- */
-const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas de gasto mensal", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas" };
+const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas de gasto mensal", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
 
 function render() {
   $("#title").textContent = TITLES[ui.view];
@@ -169,7 +173,7 @@ function render() {
   $("#period").innerHTML = yearView
     ? `<button data-act="prev">‹</button><b>${ui.year}</b><button data-act="next">›</button>`
     : `<button data-act="prev">‹</button><b>${monthLabel(ui.month)}</b><button data-act="next">›</button>`;
-  $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vGoals, year: vReports, settings: vSettings, cats: vCats, lists: vLists })[ui.view]();
+  $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vGoals, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
   updateBell();
 }
 
@@ -241,7 +245,9 @@ function vSettings() {
   <div class="grid two"><div>
    ${syncCard}
    <div class="card"><h3>Casal</h3>${namesCard}
-    <label class="fld">Saldo inicial (antes do primeiro lançamento)<input id="init" type="number" step="0.01" value="${S.settings.initial}"></label></div>
+    <p class="note" style="margin:0 0 8px">Saldo de cada um antes do primeiro lançamento. Os gráficos e o saldo acumulado usam a <b>soma</b> dos dois.</p>
+    ${[0, 1].map(i => `<label class="fld">Saldo inicial de ${esc(name(i))}<input id="init${i}" type="number" step="0.01" value="${initials()[i] || ""}" placeholder="0,00"></label>`).join("")}
+    <div class="line"><span>Saldo inicial do casal</span><b id="initSum">${brl(initialTotal())}</b></div></div>
    <div class="card"><h3>💰 Reserva</h3>
     <label class="fld">Meta de reserva (R$)<input id="reserveGoal" type="number" min="0" step="100" value="${cf.reserveGoal || ""}" placeholder="Ex.: 30000"></label>
     <label class="fld">Meta de poupança mensal (% da renda)<input id="saveRate" type="number" min="0" max="100" step="1" value="${cf.saveRate}"></label>
@@ -292,6 +298,7 @@ form.addEventListener("submit", () => {
     type: form.type.value, desc: form.desc.value.trim(), amount: Math.round(parseFloat(form.amount.value) * 100) / 100,
     date: form.date.value, cat: form.cat.value, who: form.who.value, paid: form.paid.checked
   };
+  if (!editing && ui.pendingBill) d.bill = ui.pendingBill; // lançado a partir de uma conta fixa da casa
   if (!d.desc || !(d.amount > 0) || !d.date) return;
   if (editing) Object.assign(editing, d);
   else {
@@ -310,7 +317,7 @@ form.addEventListener("submit", () => {
   if (ui.afterSave) { ui.afterSave(); ui.afterSave = null; }
   save(); render();
 });
-dlg.addEventListener("close", () => { ui.afterSave = null; });
+dlg.addEventListener("close", () => { ui.afterSave = null; ui.pendingBill = null; });
 
 /* ---------- eventos ---------- */
 function exportJSON() {
@@ -320,7 +327,7 @@ function exportJSON() {
 }
 function demo() {
   if (S.tx.length && !confirm("Isso substitui seus dados atuais pelo exemplo. Continuar?")) return;
-  S = defaults(); S.settings.names = ["Ana", "Bruno"]; S.settings.initial = 4000;
+  S = defaults(); S.settings.names = ["Ana", "Bruno"]; S.settings.initials = [1500, 2500];
   const y = today.getFullYear(), rnd = (a, b) => Math.round(a + Math.random() * (b - a));
   const mk = (type, desc, amount, m, day, cat, who, paid = true, extra = {}) => S.tx.push({ id: uid(), type, desc, amount, date: `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`, cat, who, paid, ...extra });
   const upto = today.getMonth() + 1, F = { fixed: true };
@@ -329,12 +336,10 @@ function demo() {
     // fixos e parcelas existem o ano todo (alimentam as projeções); o resto só até o mês atual
     mk("inc", "Salário Ana", 4800, m, 5, "Salário", "0", m < upto || (cur && today.getDate() >= 5), F);
     mk("inc", "Salário Bruno", 5200, m, 5, "Salário", "1", m < upto || (cur && today.getDate() >= 5), F);
-    mk("exp", "Aluguel", 2300, m, 10, "Moradia", "2", m < upto || (cur && today.getDate() >= 10), F);
     mk("exp", "Academia", 180, m, 8, "Saúde", "0", m < upto || (cur && today.getDate() >= 8), F);
     mk("exp", "Celular", 399.9, m, 14, "Compras", "0", m < upto || (cur && today.getDate() >= 14), { inst: m, instTotal: 12 });
     if (!past) continue;
     mk("exp", "Mercado", rnd(1100, 1600), m, 12, "Mercado", "2");
-    mk("exp", "Luz, água e internet", rnd(450, 650), m, 15, "Contas (luz/água/internet)", "2", !cur);
     mk("exp", "Combustível", rnd(350, 550), m, 18, "Transporte", "1");
     mk("exp", "Jantar fora", rnd(120, 380), m, 22, "Restaurante", "2");
     mk("exp", "Cinema e passeios", rnd(80, 300), m, 25, "Lazer", "2");
@@ -343,6 +348,18 @@ function demo() {
   }
   S.goals = { Mercado: 1500, Restaurante: 300, Lazer: 250, Transporte: 500 };
   S.settings.reserveGoal = 30000; S.settings.saveRate = 20;
+  // contas fixas da casa + lançamentos ligados a elas (meses passados e atual)
+  const mkBill = (n, icon, day, cat, amount) => { const b = { id: uid(), name: n, icon, day, cat, amount, who: "2" }; S.bills.push(b); return b; };
+  const bl = [mkBill("Aluguel", "🏠", 10, "Moradia", 2300), mkBill("Condomínio", "🏢", 5, "Moradia", 480),
+    mkBill("Luz", "💡", 10, "Contas (luz/água/internet)", 260), mkBill("Água", "🚰", 12, "Contas (luz/água/internet)", 95),
+    mkBill("Internet", "🌐", 20, "Contas (luz/água/internet)", 120), mkBill("Gás", "🔥", 15, "Contas (luz/água/internet)", 110)];
+  const upM = today.getMonth() + 1;
+  for (let m = 1; m <= 12; m++) bl.forEach(b => {
+    const rent = b.name === "Aluguel";            // aluguel existe o ano todo (alimenta as projeções)
+    if (!rent && (m < upM - 3 || m > upM)) return;
+    const day = Math.min(b.day, 28), cur = m === upM;
+    S.tx.push({ id: uid(), type: "exp", desc: b.name, amount: rent ? b.amount : Math.round(b.amount * (0.9 + Math.random() * 0.25) * 100) / 100, date: `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`, cat: b.cat, who: "2", paid: m < upM || (cur && day <= today.getDate()), bill: b.id, ...(rent ? { fixed: true } : {}) });
+  });
   const soon = d => { const x = new Date(today.getFullYear(), today.getMonth(), today.getDate() + d); return ym(x) + "-" + String(x.getDate()).padStart(2, "0"); };
   S.tx.push({ id: uid(), type: "exp", desc: "Internet", amount: 119.9, date: soon(2), cat: "Contas (luz/água/internet)", who: "2", paid: false });
   S.tx.push({ id: uid(), type: "exp", desc: "Cartão de crédito", amount: 1480, date: soon(5), cat: "Outros", who: "2", paid: false });
@@ -367,6 +384,27 @@ document.addEventListener("click", e => {
   else if (a === "toggle") { const t = S.tx.find(x => x.id === el.dataset.id); t.paid = !t.paid; save(); render(); }
   else if (a === "setmonth") { ui.month = el.dataset.k; ui.year = +ui.month.slice(0, 4); render(); }
   else if (a === "reptab") { ui.repTab = el.dataset.t; render(); }
+  else if (a === "houseedit") { ui.houseEdit = !ui.houseEdit; render(); }
+  else if (a === "houseseed") {
+    BILL_DEFAULTS.forEach(([n, icon, day, cat]) => S.bills.push({ id: uid(), name: n, icon, day, cat, amount: 0, who: "2" }));
+    save(); render();
+  }
+  else if (a === "billadd") {
+    const n = $("#billName").value.trim(); if (!n) return $("#billName").focus();
+    S.bills.push({ id: uid(), name: n, icon: "🧾", day: parseInt($("#billDay").value) || 10, cat: S.cats.some(c => c.name === "Contas (luz/água/internet)") ? "Contas (luz/água/internet)" : "", amount: parseFloat($("#billAmount").value) || 0, who: "2" });
+    save(); render();
+  }
+  else if (a === "billdel") { if (confirm("Remover esta conta da lista? Os lançamentos já feitos continuam.")) { S.bills = S.bills.filter(b => b.id !== el.dataset.id); save(); render(); } }
+  else if (a === "billlaunch") {
+    const b = S.bills.find(x => x.id === el.dataset.id);
+    ui.pendingBill = b.id;
+    openForm(null, { desc: b.name, amount: b.amount ? String(b.amount) : "", date: billDate(ui.month, b.day), cat: b.cat || "", who: String(b.who ?? "2"), paid: false });
+  }
+  else if (a === "billpay") {
+    const txs = inMonth(ui.month).filter(t => t.bill === el.dataset.id), allPaid = txs.every(t => t.paid);
+    txs.forEach(t => { t.paid = !allPaid; }); save(); render();
+  }
+  else if (a === "cathouse") { const c = S.cats[+el.dataset.i]; c.house = !isHouseCat(c.name); save(); render(); }
   else if (a === "bell") { ui.view = "dash"; render(); scrollTo(0, 0); }
   else if (a === "listtab") { ui.listTab = el.dataset.t; render(); }
   else if (a === "shopadd") {
@@ -443,6 +481,13 @@ document.addEventListener("change", e => {
   else if (t.id === "fWho") { ui.fWho = t.value; render(); }
   else if (t.dataset.goal) { const v = parseFloat(t.value); if (v > 0) S.goals[t.dataset.goal] = v; else delete S.goals[t.dataset.goal]; save(); render(); }
   else if (t.dataset.catoff !== undefined) { S.cats[+t.dataset.catoff].off = !t.checked; save(); render(); }
+  else if (t.dataset.bill) {
+    const b = S.bills.find(x => x.id === t.dataset.bill), f = t.dataset.f;
+    if (f === "name") b.name = t.value.trim() || b.name;
+    else if (f === "amount") b.amount = parseFloat(t.value) || 0;
+    else if (f === "day") b.day = Math.min(31, Math.max(1, parseInt(t.value) || 1));
+    save();
+  }
   else if (t.id === "reserveGoal") { S.settings.reserveGoal = Math.max(0, parseFloat(t.value) || 0); save(); render(); }
   else if (t.id === "saveRate") { S.settings.saveRate = Math.min(100, Math.max(0, parseFloat(t.value) || 0)); save(); render(); }
   else if (t.id === "alertOn") { S.settings.alertsOn = t.checked; save(); updateBell(); }
@@ -458,7 +503,11 @@ document.addEventListener("change", e => {
   else if (t.id === "n0" || t.id === "n1") { S.settings.names[+t.id[1]] = t.value.trim() || "Pessoa " + (+t.id[1] + 1); save(); }
   else if (t.id === "pName") Sync.saveProfile(t.value.trim());
   else if (t.id === "pPhoto" && t.files[0]) resizePhoto(t.files[0]).then(p => Sync.saveProfile(undefined, p)).catch(() => alert("Não foi possível ler a imagem."));
-  else if (t.id === "init") { S.settings.initial = parseFloat(t.value) || 0; save(); }
+  else if (t.id === "init0" || t.id === "init1") {
+    const v = initials(); v[+t.id[4]] = parseFloat(t.value) || 0;
+    S.settings.initials = v; delete S.settings.initial; save();
+    $("#initSum").textContent = brl(initialTotal());
+  }
   else if (t.id === "imp" && t.files[0]) {
     const r = new FileReader();
     r.onload = () => { try { const d = JSON.parse(r.result); if (!d.tx || !d.settings) throw 0; if (confirm("Substituir os dados atuais pelo backup?")) { S = { ...defaults(), ...d }; save(); render(); } } catch (_) { alert("Arquivo de backup inválido."); } };
