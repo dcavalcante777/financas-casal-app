@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1e3a8a">
+<title>Finanças a Dois</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Dashboard</h1>
+  <button id="bell" class="bell" data-act="bell" aria-label="Contas a vencer">🔔<span id="bellN" hidden></span></button>
+  <div id="period" class="period"></div>
+</header>
+
+<main id="app"></main>
+
+<nav class="tabs" id="tabs">
+  <button data-act="view" data-v="dash"><span>▦</span>Dashboard</button>
+  <button data-act="view" data-v="tx"><span>≡</span>Lançamentos</button>
+  <button data-act="view" data-v="goals"><span>◎</span>Metas</button>
+  <button data-act="view" data-v="lists"><span>☰</span>Listas</button>
+  <button data-act="view" data-v="year"><span>▤</span>Relatórios</button>
+  <button data-act="view" data-v="settings"><span>⚙</span>Ajustes</button>
+</nav>
+
+<button class="fab" data-act="new" aria-label="Novo lançamento">+</button>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">Novo lançamento</h2>
+    <div class="seg">
+      <label><input type="radio" name="type" value="exp" checked><span>Despesa</span></label>
+      <label><input type="radio" name="type" value="inc"><span>Receita</span></label>
+    </div>
+    <div id="scanWrap">
+      <button type="button" class="btn ghost" id="scanBtn" style="width:100%">📎 Ler comprovante Pix ou nota fiscal (foto/print)</button>
+      <input type="file" id="scanFile" accept="image/*" hidden>
+      <div id="scanMsg" class="note"></div>
+    </div>
+    <label>Descrição<input name="desc" required maxlength="60" autocomplete="off"></label>
+    <div class="row">
+      <label>Valor (R$)<input name="amount" type="number" step="0.01" min="0.01" required inputmode="decimal"></label>
+      <label>Data<input name="date" type="date" required></label>
+    </div>
+    <div class="row">
+      <label>Categoria<select name="cat"></select></label>
+      <label>Quem<select name="who" required></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" name="paid" checked> <span id="paidLbl">Pago</span></label>
+    <div id="repeatWrap" class="row">
+      <label>Repetição<select name="rep"><option value="once">Única</option><option value="inst">Parcelado</option><option value="fixed">Fixo mensal</option></select></label>
+      <label id="repN" hidden>Quantas vezes?<input name="repeat" type="number" min="1" max="60" value="12" inputmode="numeric"></label>
+    </div>
+    <div class="row actions">
+      <button type="button" class="btn danger" id="delBtn" hidden>Excluir</button>
+      <button type="button" class="btn ghost" id="cancelBtn">Cancelar</button>
+      <button type="submit" class="btn">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="firebase-config.js"></script>
+<script src="views.js"></script>
+<script src="extras.js"></script>
+<script src="app.js"></script>
+<script src="scan.js"></script>
+<script type="module" src="sync.js"></script>
+</body>
+</html>

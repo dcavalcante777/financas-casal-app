@@ -1,0 +1,154 @@
+"use strict";
+/* Listas (mercado e desejos), métrica de reserva e alertas de vencimento.
+   Carregado antes do app.js; usa os helpers dele apenas em tempo de execução. */
+
+/* ---------- configurações com valores padrão ---------- */
+const cfg = () => {
+  const s = S.settings;
+  const days = String(s.alertDays ?? "7,3,1,0").split(",").map(x => parseInt(x, 10)).filter(n => n >= 0 && n <= 60);
+  return {
+    reserveGoal: +s.reserveGoal || 0,
+    saveRate: s.saveRate === undefined ? 20 : +s.saveRate,
+    alertsOn: s.alertsOn !== false,
+    alertDays: days.length ? [...new Set(days)].sort((a, b) => b - a) : [0],
+    notify: localStorage.getItem("financas-notify") === "1" // por aparelho
+  };
+};
+
+/* ---------- reserva: quanto o casal está economizando ---------- */
+function reserveStats(k) {
+  const y = +k.slice(0, 4), m = +k.slice(5);
+  const resOf = key => { const t = totals(inMonth(key)); return { inc: t.inc, exp: t.exp, res: t.inc - t.exp }; };
+  const cur = resOf(k);
+  const months = [];
+  for (let i = 1; i <= m; i++) months.push(resOf(y + "-" + String(i).padStart(2, "0")));
+  const ytd = months.reduce((a, x) => a + x.res, 0);
+  const used = months.filter(x => x.inc || x.exp);
+  const avg = used.length ? ytd / used.length : 0;
+  const incYtd = months.reduce((a, x) => a + x.inc, 0);
+  return { cur, rate: cur.inc ? cur.res / cur.inc : 0, ytd, avg, rateYtd: incYtd ? ytd / incYtd : 0, acc: accumulated(k) };
+}
+
+function reserveCard(k) {
+  const c = cfg(), r = reserveStats(k);
+  const goalPct = c.reserveGoal ? Math.max(0, Math.min(1, r.acc / c.reserveGoal)) : 0;
+  const rateTarget = c.saveRate / 100, ratePct = rateTarget ? Math.max(0, Math.min(1, r.rate / rateTarget)) : 0;
+  let eta = "";
+  if (c.reserveGoal) {
+    if (r.acc >= c.reserveGoal) eta = "🎉 Meta de reserva atingida!";
+    else if (r.avg > 0) {
+      const n = Math.ceil((c.reserveGoal - r.acc) / r.avg), d = new Date(today.getFullYear(), today.getMonth() + n, 1);
+      eta = `No ritmo atual (${brl(r.avg)}/mês), a meta chega em ~${n} ${n === 1 ? "mês" : "meses"} (${d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" })}).`;
+    } else eta = "Sem economia média positiva ainda — o prazo da meta não pode ser estimado.";
+  }
+  const col = r.cur.res < 0 ? "neg" : "pos";
+  return `<div class="card"><h3>💰 Reserva e economia</h3>
+    <div class="kpis">
+      <div class="kpi ${r.cur.res < 0 ? "r" : "g"}"><span class="lbl">Economizado no mês</span><b class="${col}">${brl(r.cur.res)}</b></div>
+      <div class="kpi b"><span class="lbl">Taxa de poupança</span><b>${r.cur.inc ? pct(r.rate) : "—"}</b></div>
+      <div class="kpi b"><span class="lbl">Economizado no ano</span><b class="${r.ytd < 0 ? "neg" : "pos"}">${brl(r.ytd)}</b></div>
+      <div class="kpi a"><span class="lbl">Média mensal</span><b>${brl(r.avg)}</b></div></div>
+    <div class="line" style="margin-top:10px"><span>Poupança do mês vs. meta de ${c.saveRate}% da renda</span><b>${rateTarget ? pct(ratePct) : "—"}</b></div>
+    <div class="bar"><i style="width:${ratePct * 100}%;background:${r.rate >= rateTarget ? "#16a34a" : "#d97706"}"></i></div>
+    <div class="line" style="margin-top:10px"><span>Reserva acumulada${c.reserveGoal ? ` · meta ${brl(c.reserveGoal)}` : ""}</span><b>${brl(r.acc)}</b></div>
+    ${c.reserveGoal ? `<div class="bar"><i style="width:${goalPct * 100}%;background:#2563eb"></i></div><p class="note">${pct(goalPct)} da meta. ${eta}</p>`
+      : `<p class="note">Defina uma meta de reserva em Ajustes para acompanhar o progresso.</p>`}</div>`;
+}
+
+/* ---------- alertas de vencimento ---------- */
+const daysBetween = (a, b) => Math.round((new Date(b + "T12:00") - new Date(a + "T12:00")) / 864e5);
+function dueAlerts() {
+  const c = cfg(); if (!c.alertsOn) return [];
+  const max = Math.max(...c.alertDays);
+  return S.tx.filter(t => t.type === "exp" && !t.paid)
+    .map(t => ({ t, d: daysBetween(todayStr, t.date) }))
+    .filter(x => x.d <= max && x.d >= -90)
+    .sort((a, b) => a.d - b.d);
+}
+const dueLabel = d => d < 0 ? `venceu há ${-d} ${d === -1 ? "dia" : "dias"}` : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : `vence em ${d} dias`;
+
+function alertBanner() {
+  const list = dueAlerts();
+  if (!list.length) return "";
+  const total = list.reduce((a, x) => a + x.t.amount, 0);
+  return `<div class="card alertcard"><h3>⏰ Contas para pagar <span class="lbl" style="float:right">${brl(total)}</span></h3>
+    ${list.slice(0, 6).map(({ t, d }) => `<div class="arow ${d < 0 ? "late" : d <= 1 ? "soon" : ""}" data-act="edit" data-id="${t.id}">
+      <div class="m"><b>${esc(t.desc)}</b><small>${dueLabel(d)} · ${new Date(t.date + "T12:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</small></div>
+      <b>${brl(t.amount)}</b><button class="btn sm" data-act="toggle" data-id="${t.id}">Paguei</button></div>`).join("")}
+    ${list.length > 6 ? `<p class="note">+ ${list.length - 6} outras contas. Veja em Lançamentos.</p>` : ""}</div>`;
+}
+
+function updateBell() {
+  const b = document.getElementById("bellN"); if (!b) return;
+  const n = dueAlerts().length;
+  b.textContent = n; b.hidden = !n;
+}
+
+/* notificações do aparelho (funcionam com o app aberto ou instalado em segundo plano) */
+function runNotifications() {
+  const c = cfg();
+  if (!c.notify || !c.alertsOn || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem("financas-notified")) || {}; } catch (e) {}
+  if (seen.day !== todayStr) seen = { day: todayStr, keys: {} };
+  dueAlerts().forEach(({ t, d }) => {
+    if (!(d < 0 || c.alertDays.includes(d)) || seen.keys[t.id]) return;
+    seen.keys[t.id] = 1;
+    const title = `Conta ${dueLabel(d)}`, opts = { body: `${t.desc} · ${brl(t.amount)}`, icon: "icon.svg", tag: t.id };
+    if ("serviceWorker" in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(r => r.showNotification(title, opts)).catch(() => new Notification(title, opts));
+    else new Notification(title, opts);
+  });
+  localStorage.setItem("financas-notified", JSON.stringify(seen));
+}
+
+/* ---------- listas ---------- */
+const PRIO = { 1: ["Alta", "#dc2626"], 2: ["Média", "#d97706"], 3: ["Baixa", "#64748b"] };
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
+
+function vLists() {
+  const tabs = `<div class="seg2"><button class="${ui.listTab === "shop" ? "on" : ""}" data-act="listtab" data-t="shop">🛒 Mercado</button><button class="${ui.listTab === "wish" ? "on" : ""}" data-act="listtab" data-t="wish">🎁 Desejos</button></div>`;
+  return tabs + (ui.listTab === "wish" ? vWish() : vShop());
+}
+
+function vShop() {
+  const items = [...S.shop].sort((a, b) => (a.done - b.done) || (a.name > b.name ? 1 : -1));
+  const open = items.filter(i => !i.done), done = items.filter(i => i.done);
+  const est = it => (+it.price || 0) * (+it.qty || 1);
+  const totalOpen = open.reduce((a, i) => a + est(i), 0), totalDone = done.reduce((a, i) => a + est(i), 0);
+  const row = i => `<div class="li ${i.done ? "done" : ""}">
+      <input type="checkbox" class="tg" data-act="shoptoggle" data-id="${i.id}" ${i.done ? "checked" : ""}>
+      <div class="m"><b>${esc(i.name)}${+i.qty > 1 ? ` <small>× ${+i.qty}</small>` : ""}</b>${+i.price ? `<small>${brl(est(i))}</small>` : ""}</div>
+      <button class="ib" data-act="shopdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
+  return `<div class="card"><h3>Adicionar item</h3>
+      <div class="row3"><input id="shopName" placeholder="Item (ex.: arroz)" maxlength="40" autocomplete="off"><input id="shopQty" type="number" min="1" placeholder="Qtd" inputmode="numeric"><input id="shopPrice" type="number" min="0" step="0.01" placeholder="R$ un." inputmode="decimal"></div>
+      <button class="btn" style="margin-top:8px" data-act="shopadd" id="shopAddBtn">＋ Adicionar</button></div>
+    <div class="card"><h3>Para comprar <span class="lbl" style="float:right">${open.length} ${open.length === 1 ? "item" : "itens"}${totalOpen ? ` · ${brl(totalOpen)}` : ""}</span></h3>
+      ${open.length ? open.map(row).join("") : `<div class="empty">Lista vazia. Adicione os itens acima.</div>`}</div>
+    ${done.length ? `<div class="card"><h3>No carrinho <span class="lbl" style="float:right">${done.length}${totalDone ? ` · ${brl(totalDone)}` : ""}</span></h3>${done.map(row).join("")}
+      <div class="btnrow" style="margin-top:10px"><button class="btn" data-act="shopbuy">Lançar compra${totalDone ? ` (${brl(totalDone)})` : ""}</button><button class="btn ghost" data-act="shopclear">Limpar comprados</button></div></div>` : ""}`;
+}
+
+function vWish() {
+  const items = [...S.wishes].sort((a, b) => (a.done - b.done) || ((a.prio || 2) - (b.prio || 2)) || ((a.price || 0) - (b.price || 0)));
+  const open = items.filter(i => !i.done), done = items.filter(i => i.done);
+  const total = open.reduce((a, i) => a + (+i.price || 0), 0), reserve = reserveStats(ui.month).acc;
+  const row = i => {
+    const url = safeUrl(i.link), p = PRIO[i.prio || 2];
+    return `<div class="li wish ${i.done ? "done" : ""}">
+      ${avatar(i.who ?? "2")}
+      <div class="m"><b>${esc(i.name)}</b><small><span style="color:${p[1]};font-weight:700">${p[0]}</span>${+i.price ? ` · ${brl(i.price)}` : ""}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}</small></div>
+      ${i.done ? `<button class="ib" data-act="wishtoggle" data-id="${i.id}" title="Desfazer">↩</button>` : `<button class="btn sm" data-act="wishbuy" data-id="${i.id}">Comprei</button>`}
+      <button class="ib" data-act="wishdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
+  };
+  return `<div class="card"><h3>Novo desejo</h3>
+      <input id="wishName" placeholder="O que vocês querem comprar?" maxlength="60" autocomplete="off">
+      <div class="row" style="margin-top:8px"><input id="wishPrice" type="number" min="0" step="0.01" placeholder="Valor estimado (R$)" inputmode="decimal">
+        <select id="wishPrio"><option value="1">Prioridade alta</option><option value="2" selected>Prioridade média</option><option value="3">Prioridade baixa</option></select></div>
+      <div class="row" style="margin-top:8px"><select id="wishWho">${["2", "0", "1"].map(w => `<option value="${w}">${esc(name(w))}</option>`).join("")}</select>
+        <input id="wishLink" placeholder="Link (opcional)" autocomplete="off"></div>
+      <button class="btn" style="margin-top:8px" data-act="wishadd" id="wishAddBtn">＋ Adicionar à lista</button></div>
+    ${open.length ? `<div class="card hero"><div class="lbl">Total dos desejos</div><div class="big">${brl(total)}</div>
+      <p class="note">Reserva acumulada: ${brl(reserve)} · ${total && reserve >= total ? "dá para realizar todos os desejos 🎉" : total ? `faltam ${brl(total - Math.max(0, reserve))} para realizar tudo` : ""}</p></div>` : ""}
+    <div class="card"><h3>Desejos</h3>${open.length ? open.map(row).join("") : `<div class="empty">Nenhum desejo ainda.</div>`}</div>
+    ${done.length ? `<div class="card"><h3>Já realizados</h3>${done.map(row).join("")}</div>` : ""}`;
+}
