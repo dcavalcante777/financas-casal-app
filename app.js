@@ -177,7 +177,7 @@ function render() {
     ? `<button data-act="prev">‹</button><b>${ui.year}</b><button data-act="next">›</button>`
     : `<button data-act="prev">‹</button><b>${monthLabel(ui.month)}</b><button data-act="next">›</button>`;
   $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
-  updateBell();
+  updateBell(); refreshPerson();
 }
 
 function vDash() {
@@ -200,7 +200,8 @@ function vDash() {
     <div class="card hero"><h3>Resumo combinado — ${monthLabel(ui.month)}</h3>
       <div class="lbl">Saldo acumulado</div><div class="big ${acc < 0 ? "neg" : "pos"}">${brl(acc)}</div>
       <div class="kpis"><div class="kpi g"><span class="lbl">Receitas totais</span><b class="pos">${brl(t.inc)}</b></div><div class="kpi r"><span class="lbl">Despesas totais</span><b class="neg">${brl(t.exp)}</b></div></div>
-      <div style="margin-top:12px"><div class="line"><span>Resultado do mês</span><b class="${res < 0 ? "neg" : "pos"}">${brl(res)}</b></div><div class="line"><span>Saldo mês anterior</span><b>${brl(prev)}</b></div></div></div>
+      <div style="margin-top:12px"><div class="line"><span>Resultado do mês</span><b class="${res < 0 ? "neg" : "pos"}">${brl(res)}</b></div><div class="line"><span>Saldo mês anterior</span><b>${brl(prev)}</b></div></div>
+      ${balancesCard()}</div>
     ${reserveCard(ui.month)}
     <div class="grid two">${ind}</div>
    </div>
@@ -303,6 +304,7 @@ form.addEventListener("submit", () => {
   };
   if (!editing && ui.pendingBill) d.bill = ui.pendingBill; // lançado a partir de uma conta fixa da casa
   if (!d.desc || !(d.amount > 0) || !d.date) return;
+  d.paidAt = d.paid ? (editing && editing.paid && editing.paidAt) || todayStr : undefined;
   if (editing) Object.assign(editing, d);
   else {
     const rep = form.rep.value, n = rep === "once" ? 1 : Math.max(1, Math.min(60, +form.repeat.value || 1)), grp = n > 1 ? uid() : undefined, [Y, M, D] = d.date.split("-").map(Number);
@@ -396,7 +398,7 @@ document.addEventListener("click", e => {
   }
   else if (a === "new") openForm();
   else if (a === "edit") { if (!e.target.classList.contains("tg")) openForm(el.dataset.id); }
-  else if (a === "toggle") { const t = S.tx.find(x => x.id === el.dataset.id); t.paid = !t.paid; save(); render(); }
+  else if (a === "toggle") { const t = S.tx.find(x => x.id === el.dataset.id); t.paid = !t.paid; t.paidAt = t.paid ? todayStr : undefined; save(); render(); }
   else if (a === "setmonth") { ui.month = el.dataset.k; ui.year = +ui.month.slice(0, 4); render(); }
   else if (a === "reptab") { ui.repTab = el.dataset.t; render(); }
   else if (a === "goaltab") { ui.goalTab = el.dataset.t; render(); }
@@ -452,7 +454,7 @@ document.addEventListener("click", e => {
   }
   else if (a === "billpay") {
     const txs = inMonth(ui.month).filter(t => t.bill === el.dataset.id), allPaid = txs.every(t => t.paid);
-    txs.forEach(t => { t.paid = !allPaid; }); save(); render();
+    txs.forEach(t => { t.paid = !allPaid; t.paidAt = t.paid ? todayStr : undefined; }); save(); render();
   }
   else if (a === "cathouse") { const c = S.cats[+el.dataset.i]; c.house = !isHouseCat(c.name); save(); render(); }
   else if (a === "bell") { ui.view = "dash"; render(); scrollTo(0, 0); }

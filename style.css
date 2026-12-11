@@ -196,3 +196,16 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 .seg input:checked+span{background:#fff;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .chk{display:flex!important;align-items:center;gap:8px;font-size:14px!important;color:var(--ink)!important}
 .chk input{width:20px;height:20px}
+
+/* card individual / saldo de cada um */
+.whoBtns{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));display:flex;gap:6px}
+.whoBtn{background:none;border:0;padding:0;cursor:pointer;border-radius:50%}
+.whoBtn .av{width:38px;height:38px;border:2px solid rgba(255,255,255,.7);box-sizing:border-box;font-size:15px}
+.whoBtn+.whoBtn{margin-left:-14px}
+.prowbtn{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px;font:inherit;cursor:pointer;text-align:left;color:var(--ink)}
+.prowbtn .pn{flex:1;display:flex;flex-direction:column;min-width:0}
+.prowbtn small{color:var(--mut,#64748b);font-size:11px}
+.pbox{padding:18px}
+.phead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.pbox h4{margin:14px 0 2px;font-size:13px;color:#475569}
+.pbox .btnrow{margin-top:14px}
