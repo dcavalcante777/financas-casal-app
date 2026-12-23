@@ -1,7 +1,7 @@
 # Finanças a Dois
 
 Site/app (PWA) de finanças para casal: controle mensal, metas por categoria e resumo do ano.
-Sem backend e sem dependências — HTML + CSS + JS puro.
+HTML + CSS + JS puro, sem etapa de build. A sincronização do casal usa Firebase (login Google + Firestore); veja `SYNC.md`.
 
 ## Como publicar no GitHub Pages
 1. Crie um repositório no GitHub e envie estes arquivos na raiz (`git init`, `git add .`, `git commit`, `git push`).
@@ -9,11 +9,11 @@ Sem backend e sem dependências — HTML + CSS + JS puro.
 3. Em ~1 minuto o site fica em `https://SEU-USUARIO.github.io/NOME-DO-REPO/`.
 4. No celular, abra o link e use **"Adicionar à tela inicial"** para instalar como app.
 
-> Use um repositório **privado** só se seu plano permitir Pages privado; os dados financeiros **não** vão para o GitHub (ficam no navegador), então o repositório público contém apenas o código.
+> Use um repositório **privado** só se seu plano permitir Pages privado; os dados financeiros **não** vão para o GitHub (ficam no navegador e, com o casal conectado, no Firebase), então o repositório público contém apenas o código.
 
 ## Dados
 Ficam no `localStorage` do navegador. Use **Ajustes → Exportar/Importar backup** para levar os dados de um aparelho ao outro.
-Sincronização automática entre os dois celulares exigiria um backend (ex.: Firebase/Supabase) — possível como próximo passo.
+Com o casal conectado (Ajustes → Entrar com Google), os dados sincronizam automaticamente entre os dois celulares; nesse caso, **Apagar tudo** e **Importar backup** valem para os dois.
 
 ## Funcionalidades
 - Dashboard mensal: saldo acumulado, receitas, despesas, resultado, saldo do mês anterior, resumo individual, contas em aberto e gráfico por categoria.

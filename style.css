@@ -131,6 +131,7 @@ h3.who{display:flex;align-items:center;gap:8px}
 .li{display:flex;align-items:center;gap:10px;padding:9px 0}
 .li+.li{border-top:1px solid var(--line)}
 .li .m{flex:1;min-width:0}.li .m b{display:block;font-size:14px}.li .m small{color:var(--mut);font-size:12px}
+.li .num{min-width:20px;text-align:right;color:var(--mut);font-size:13px;font-weight:700}.li .m b{overflow-wrap:anywhere}
 .li.done .m b{text-decoration:line-through;color:var(--mut)}
 .li a{color:var(--blue)}
 .row3{display:grid;grid-template-columns:1fr 64px 92px;gap:8px}

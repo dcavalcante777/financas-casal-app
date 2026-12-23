@@ -45,6 +45,7 @@ function startCouple(id) {
     if (!snap.exists()) { status("Casal não encontrado."); return; }
     const d = snap.data(), before = JSON.stringify([A.couple && A.couple.members, A.couple && A.couple.profiles]);
     A.couple = { id, members: d.members || [], profiles: d.profiles || {} };
+    window.cacheCouple({ ...A.couple, me: A.user.uid });
     const mine = A.couple.profiles[A.user.uid];
     if (mine) { A.profile = { name: mine.name, photo: mine.photo }; localStorage.setItem(PROFILE_KEY, JSON.stringify(A.profile)); }
     let needsPush = true;
@@ -109,7 +110,7 @@ const Sync = window.Sync = {
   },
 
   async disconnect() {
-    stopCouple();
+    stopCouple(); window.cacheCouple(null);
     try { await setDoc(doc(db, "users", A.user.uid), { coupleId: null }); } catch (e) {}
     rerender();
   }
@@ -120,12 +121,13 @@ if (cfg) {
   auth = getAuth(app); db = getFirestore(app);
   onAuthStateChanged(auth, async user => {
     stopCouple();
-    if (!user) { A.user = null; A.ready = true; return rerender(); }
+    if (!user) { window.cacheCouple(null); A.user = null; A.ready = true; return rerender(); }
     A.user = { uid: user.uid, email: user.email, displayName: user.displayName };
     if (!A.profile.name && user.displayName) A.profile.name = user.displayName.split(" ")[0];
     try {
       const u = await getDoc(doc(db, "users", user.uid));
       if (u.exists() && u.data().coupleId) startCouple(u.data().coupleId);
+      else window.cacheCouple(null);
     } catch (e) { status("Erro: " + errMsg(e)); }
     A.ready = true; rerender();
   });

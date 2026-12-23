@@ -23,10 +23,10 @@ const defaults = () => ({
 
 let sig = {}, metaSig = "";
 let S = load();
-const today = new Date();
+let today = new Date();
 const ym = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 const ui = { view: "dash", month: ym(today), year: today.getFullYear(), q: "", fType: "", fWho: "",
-  goalTab: "spend", moveFor: null, potOpen: {}, houseEdit: false, pendingBill: null, listTab: "shop", afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
+  goalTab: "spend", moveFor: null, potOpen: {}, houseEdit: false, pendingBill: null, listTab: "shop", listEdit: null, afterSave: null, goalOpen: {}, repTab: "geral", catEdit: -1, catIcon: "🏷️", catName: "", catType: "exp" };
 
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.tx) return { ...defaults(), ...s }; } catch (e) {}
@@ -54,6 +54,11 @@ const save = () => { stamp(); localStorage.setItem(KEY, JSON.stringify(S)); if (
 
 const canon = s => JSON.stringify([s.settings, s.cats, s.goals, s.dead, ...COLLS.map(c => [...(s[c] || [])].sort((a, b) => a.id < b.id ? -1 : 1))]);
 window.getState = () => S;
+// Vale a versão mais recente; no empate, os dois aparelhos escolhem a mesma (senão ficariam reenviando sem parar).
+const newer = (a, b) => (a.u || 0) !== (b.u || 0) ? (a.u || 0) > (b.u || 0) : JSON.stringify(a) > JSON.stringify(b);
+// Troca todos os dados. Só registra exclusões se este aparelho estiver em um casal; fora dele a troca é local
+// e não apaga nada do casal caso a pessoa se conecte depois.
+function replaceState(next) { S = next; if (!couple()) initSig(); }
 // Junta o estado remoto ao local. Retorna true se o local tem algo que o remoto ainda não tem (precisa enviar).
 window.mergeRemote = r => {
   if (!r || !Array.isArray(r.tx)) return false;
@@ -62,8 +67,13 @@ window.mergeRemote = r => {
   const merged = {};
   COLLS.forEach(c => {
     const m = new Map((S[c] || []).map(t => [t.id, t]));
-    (r[c] || []).forEach(t => { const l = m.get(t.id); if (!l || (t.u || 0) > (l.u || 0)) m.set(t.id, t); });
+    (r[c] || []).forEach(t => { const l = m.get(t.id); if (!l || newer(t, l)) m.set(t.id, t); });
     merged[c] = [...m.values()].filter(t => !((dead[t.id] ?? -1) >= (t.u || 0)));
+  });
+  // conta da casa removida em um aparelho: descarta os meses que o outro criou sozinho antes de saber da remoção
+  merged.tx = merged.tx.filter(t => {
+    const del = t.bill && dead[t.bill];
+    return !(del && t.id.startsWith("b-") && !t.paid && (t.u || 0) < del && t.date.slice(0, 7) >= ym(new Date(del)));
   });
   const meta = (r.mu || 0) > (S.mu || 0) ? r : S;
   const next = { ...defaults(), settings: meta.settings, cats: meta.cats, goals: meta.goals || {}, mu: meta.mu || 0, ...merged, dead };
@@ -71,8 +81,7 @@ window.mergeRemote = r => {
   if (cn !== canon(S)) {
     S = next; initSig(); localStorage.setItem(KEY, JSON.stringify(S));
     if (editing) editing = S.tx.find(t => t.id === editing.id) || null;
-    const ae = document.activeElement;
-    if (!(ae && ae.closest && ae.closest("#app") && /INPUT|SELECT/.test(ae.tagName))) render();
+    if (!typing()) render();
   }
   return cn !== canon(r);
 };
@@ -84,14 +93,23 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 const brl = v => (v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pct = v => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 }) + "%";
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const couple = () => window.Account && Account.couple;
+const typing = () => { const ae = document.activeElement; return !!(ae && ae.closest && ae.closest("#app") && /INPUT|SELECT/.test(ae.tagName)); };
+// Última informação do casal (nomes, fotos), guardada no aparelho para o app abrir sem internet.
+const COUPLE_KEY = "financas-couple";
+let savedCouple = null;
+try { const c = JSON.parse(localStorage.getItem(COUPLE_KEY)); if (c && Array.isArray(c.members) && c.profiles) savedCouple = c; } catch (e) {}
+window.cacheCouple = c => {
+  savedCouple = c;
+  try { if (c) localStorage.setItem(COUPLE_KEY, JSON.stringify(c)); else localStorage.removeItem(COUPLE_KEY); } catch (e) {}
+};
+const couple = () => (window.Account && Account.couple) || savedCouple;
 const profileOf = i => { const c = couple(); return c && c.members[+i] ? c.profiles[c.members[+i]] : null; };
 const name = i => {
   if (+i === 2) return "Casal";
   const p = profileOf(i);
   return (p && p.name) || S.settings.names[+i];
 };
-const myIdx = () => { const c = couple(); return c && Account.user ? c.members.indexOf(Account.user.uid) : -1; };
+const myIdx = () => { const c = couple(); const me = (window.Account && Account.user && Account.user.uid) || (c && c.me); return c && me ? c.members.indexOf(me) : -1; };
 const avatar = (i, cls = "") => {
   if (+i === 2) return `<span class="av ${cls}">♥</span>`;
   const p = profileOf(i);
@@ -114,7 +132,15 @@ const catOf = n => S.cats.find(c => c.name === n) || { name: n, color: "#94a3b8"
 const monthLabel = k => new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 const monthShort = (y, m) => new Date(y, m, 1).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
 const shiftMonth = (k, n) => { const d = new Date(+k.slice(0, 4), +k.slice(5) - 1 + n, 1); return ym(d); };
-const todayStr = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+const dayStr = d => ym(d) + "-" + String(d.getDate()).padStart(2, "0");
+let todayStr = dayStr(today);
+// O app pode ficar aberto por dias: atualiza o "hoje" quando a data vira.
+function refreshToday() {
+  const now = new Date(); if (dayStr(now) === todayStr) return;
+  const old = ym(today); today = now; todayStr = dayStr(now);
+  if (ui.month === old && old !== ym(now)) { ui.month = ym(now); ui.year = now.getFullYear(); }
+  if (!typing()) render();
+}
 
 const inMonth = k => S.tx.filter(t => t.date.startsWith(k));
 const sum = (arr, type) => arr.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0);
@@ -266,7 +292,7 @@ function vSettings() {
      <label class="btn ghost" style="cursor:pointer">Importar backup<input type="file" id="imp" accept=".json" hidden></label>
      <button class="btn ghost" data-act="demo">Carregar exemplo</button>
      <button class="btn danger" data-act="wipe">Apagar tudo</button></div>
-     <p class="note">Os dados ficam salvos <b>só neste aparelho/navegador</b>. Para usar nos dois celulares, exporte o backup e importe no outro aparelho (ou veja o README para sincronizar online).</p></div>
+     <p class="note">${c ? "Os dados ficam neste aparelho e sincronizam com o casal. <b>Apagar tudo</b> e <b>Importar backup</b> valem para os dois." : "Os dados ficam salvos <b>só neste aparelho/navegador</b>. Para usar nos dois celulares, conectem-se ao mesmo casal ou exporte o backup e importe no outro aparelho."}</p></div>
   </div><div class="card"><h3>Categorias</h3>
     <p class="note">${S.cats.filter(c => !c.off).length} categorias ativas. Crie, edite, escolha ícones e ative ou desative.</p>
     <button class="btn" data-act="view" data-v="cats">Gerenciar categorias</button></div></div>`;
@@ -334,8 +360,9 @@ function exportJSON() {
   a.download = "financas-casal-" + todayStr + ".json"; a.click();
 }
 function demo() {
+  if (couple()) return alert("O exemplo substituiria os lançamentos de vocês dois. Para usá-lo, desconecte-se do casal antes.");
   if (S.tx.length && !confirm("Isso substitui seus dados atuais pelo exemplo. Continuar?")) return;
-  S = defaults(); S.settings.names = ["Ana", "Bruno"]; S.settings.initials = [1500, 2500];
+  replaceState(defaults()); S.settings.names = ["Ana", "Bruno"]; S.settings.initials = [1500, 2500];
   const y = today.getFullYear(), rnd = (a, b) => Math.round(a + Math.random() * (b - a));
   const mk = (type, desc, amount, m, day, cat, who, paid = true, extra = {}) => S.tx.push({ id: uid(), type, desc, amount, date: `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`, cat, who, paid, ...extra });
   const upto = today.getMonth() + 1, F = { fixed: true };
@@ -458,7 +485,21 @@ document.addEventListener("click", e => {
   }
   else if (a === "cathouse") { const c = S.cats[+el.dataset.i]; c.house = !isHouseCat(c.name); save(); render(); }
   else if (a === "bell") { ui.view = "dash"; render(); scrollTo(0, 0); }
-  else if (a === "listtab") { ui.listTab = el.dataset.t; render(); }
+  else if (a === "listtab") { ui.listTab = el.dataset.t; ui.listEdit = null; render(); }
+  else if (a === "listpdf") downloadList(ui.listTab);
+  else if (a === "listedit") { ui.listEdit = el.dataset.id; render(); const i = $("#eName"); if (i) i.focus(); }
+  else if (a === "listcancel") { ui.listEdit = null; render(); }
+  else if (a === "listsave") {
+    const wish = ui.listTab === "wish", i = (wish ? S.wishes : S.shop).find(x => x.id === ui.listEdit), n = $("#eName").value.trim();
+    if (i) {
+      if (!n) return $("#eName").focus();
+      i.name = n; i.price = Math.max(0, parseFloat($("#ePrice").value) || 0);
+      if (wish) { i.prio = +$("#ePrio").value; i.who = $("#eWho").value; i.link = $("#eLink").value.trim(); }
+      else i.qty = Math.max(1, parseInt($("#eQty").value) || 1);
+      save();
+    }
+    ui.listEdit = null; render();
+  }
   else if (a === "shopadd") {
     const n = $("#shopName").value.trim(); if (!n) return $("#shopName").focus();
     S.shop.push({ id: uid(), name: n, qty: Math.max(1, parseInt($("#shopQty").value) || 1), price: parseFloat($("#shopPrice").value) || 0, done: false });
@@ -495,18 +536,22 @@ document.addEventListener("click", e => {
   else if (a === "mkcouple") Sync.createCouple();
   else if (a === "joincouple") Sync.joinCouple(($("#joinCode").value || "").trim().toLowerCase());
   else if (a === "disconnect") { if (confirm("Desconectar deste aparelho? Os dados continuam aqui, mas deixam de sincronizar.")) Sync.disconnect(); }
-  else if (a === "copycode") navigator.clipboard && navigator.clipboard.writeText(Account.couple.id).then(() => alert("Código copiado."));
+  else if (a === "copycode") navigator.clipboard && navigator.clipboard.writeText(couple().id).then(() => alert("Código copiado."));
   else if (a === "rmphoto") Sync.saveProfile(undefined, "");
   else if (a === "export") exportJSON();
   else if (a === "demo") demo();
-  else if (a === "wipe") { if (confirm("Apagar TODOS os lançamentos e configurações?") && confirm("Tem certeza? Não dá para desfazer (faça um backup antes).")) { S = defaults(); save(); render(); } }
+  else if (a === "wipe") { 
+    const both = !!couple();
+    if (confirm(both ? "ATENÇÃO: isso apaga os lançamentos e configurações DOS DOIS, neste e no aparelho do(a) parceiro(a). Continuar?" : "Apagar TODOS os lançamentos e configurações deste aparelho?")
+      && confirm(both ? "Tem certeza? Os dados do casal inteiro serão apagados e não dá para desfazer (faça um backup antes)." : "Tem certeza? Não dá para desfazer (faça um backup antes).")) { replaceState(defaults()); save(); render(); }
+  }
   else if (a === "addcat") {
     const n = ui.catName.trim(), ed = ui.catEdit >= 0 ? S.cats[ui.catEdit] : null;
     if (!n) return alert("Informe a descrição da categoria.");
     if (S.cats.some(c => c.name === n && c !== ed)) return alert("Já existe uma categoria com esse nome.");
     if (ed) {
-      const old = ed.name, used = S.tx.some(t => t.cat === old);
-      if (n !== old) { S.tx.forEach(t => { if (t.cat === old) t.cat = n; }); if (old in S.goals) { S.goals[n] = S.goals[old]; delete S.goals[old]; } ed.name = n; }
+      const old = ed.name, used = S.tx.some(t => t.cat === old) || S.bills.some(b => b.cat === old);
+      if (n !== old) { [...S.tx, ...S.bills].forEach(t => { if (t.cat === old) t.cat = n; }); if (old in S.goals) { S.goals[n] = S.goals[old]; delete S.goals[old]; } ed.name = n; }
       ed.icon = ui.catIcon; if (!used) ed.type = ui.catType;
     } else S.cats.push({ name: n, type: ui.catType, icon: ui.catIcon, color: PALETTE[S.cats.length % PALETTE.length] });
     ui.catEdit = -1; ui.catName = ""; ui.catIcon = "🏷️"; save(); render();
@@ -514,6 +559,7 @@ document.addEventListener("click", e => {
   else if (a === "delcat") {
     const c = S.cats[+el.dataset.i];
     if (S.tx.some(t => t.cat === c.name)) return alert("Esta categoria tem lançamentos; edite-os antes de remover.");
+    if (S.bills.some(b => b.cat === c.name)) return alert("Esta categoria é usada por uma conta da aba Casa; remova a conta ou apenas desative a categoria.");
     S.cats.splice(+el.dataset.i, 1); ui.catEdit = -1; save(); render();
   }
 });
@@ -524,7 +570,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.key !== "Enter") return;
-  const m = { potName: "potAddBtn", moveAmt: "moveOk", moveNote: "moveOk", billName: "billAddBtn", billAmount: "billAddBtn", shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
+  const m = { eName: "editOk", eQty: "editOk", ePrice: "editOk", eLink: "editOk", potName: "potAddBtn", moveAmt: "moveOk", moveNote: "moveOk", billName: "billAddBtn", billAmount: "billAddBtn", shopName: "shopAddBtn", shopQty: "shopAddBtn", shopPrice: "shopAddBtn", wishName: "wishAddBtn", wishPrice: "wishAddBtn", wishLink: "wishAddBtn" }[e.target.id];
   if (m) { e.preventDefault(); document.getElementById(m).click(); }
 });
 document.addEventListener("change", e => {
@@ -565,13 +611,14 @@ document.addEventListener("change", e => {
   }
   else if (t.id === "imp" && t.files[0]) {
     const r = new FileReader();
-    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.tx || !d.settings) throw 0; if (confirm("Substituir os dados atuais pelo backup?")) { S = { ...defaults(), ...d }; save(); render(); } } catch (_) { alert("Arquivo de backup inválido."); } };
+    r.onload = () => { try { const d = JSON.parse(r.result); if (!d.tx || !d.settings) throw 0; if (confirm(couple() ? "Substituir os dados atuais pelo backup? Isso vale para os DOIS aparelhos do casal." : "Substituir os dados atuais pelo backup?")) { replaceState({ ...defaults(), ...d }); save(); render(); } } catch (_) { alert("Arquivo de backup inválido."); } };
     r.readAsText(t.files[0]);
   }
 });
 
 render();
 runNotifications();
+setInterval(refreshToday, 60 * 1000);
 setInterval(runNotifications, 30 * 60 * 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { updateBell(); runNotifications(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshToday(); updateBell(); runNotifications(); } });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});

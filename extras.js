@@ -117,18 +117,28 @@ const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 
 function vLists() {
   const tabs = `<div class="seg2"><button class="${ui.listTab === "shop" ? "on" : ""}" data-act="listtab" data-t="shop">🛒 Mercado</button><button class="${ui.listTab === "wish" ? "on" : ""}" data-act="listtab" data-t="wish">🎁 Desejos</button></div>`;
-  return tabs + (ui.listTab === "wish" ? vWish() : vShop());
+  return tabs + `<button class="btn ghost" style="width:100%;margin-bottom:12px" data-act="listpdf">⬇ Baixar lista (PDF)</button>` + (ui.listTab === "wish" ? vWish() : vShop());
 }
 
+// Ordem em que os itens aparecem (e são numerados), na tela e no PDF.
+const shopItems = () => [...S.shop].sort((a, b) => (a.done - b.done) || (a.name > b.name ? 1 : -1));
+const wishItems = () => [...S.wishes].sort((a, b) => (a.done - b.done) || ((a.prio || 2) - (b.prio || 2)) || ((a.price || 0) - (b.price || 0)));
+const editBtns = `<div class="btnrow" style="margin-top:8px"><button class="btn" data-act="listsave" id="editOk">Salvar</button><button class="btn ghost" data-act="listcancel">Cancelar</button></div>`;
+const itemBtns = id => `<button class="ib" data-act="listedit" data-id="${id}" aria-label="Editar">✏️</button>`;
+
 function vShop() {
-  const items = [...S.shop].sort((a, b) => (a.done - b.done) || (a.name > b.name ? 1 : -1));
+  const items = shopItems(), num = new Map(items.map((i, n) => [i.id, n + 1]));
   const open = items.filter(i => !i.done), done = items.filter(i => i.done);
   const est = it => (+it.price || 0) * (+it.qty || 1);
   const totalOpen = open.reduce((a, i) => a + est(i), 0), totalDone = done.reduce((a, i) => a + est(i), 0);
-  const row = i => `<div class="li ${i.done ? "done" : ""}">
+  const row = i => ui.listEdit === i.id ? `<div class="mvform"><b style="font-size:13px">Editar item ${num.get(i.id)}</b>
+      <label class="fld" style="margin:6px 0 0">Item<input id="eName" value="${esc(i.name)}" maxlength="40" autocomplete="off"></label>
+      <div class="row" style="margin-top:8px"><label class="fld" style="margin:0">Quantidade<input id="eQty" type="number" min="1" value="${+i.qty || 1}" inputmode="numeric"></label>
+        <label class="fld" style="margin:0">Valor un. (R$)<input id="ePrice" type="number" min="0" step="0.01" value="${+i.price || ""}" inputmode="decimal"></label></div>${editBtns}</div>`
+    : `<div class="li ${i.done ? "done" : ""}"><span class="num">${num.get(i.id)}.</span>
       <input type="checkbox" class="tg" data-act="shoptoggle" data-id="${i.id}" ${i.done ? "checked" : ""}>
       <div class="m"><b>${esc(i.name)}${+i.qty > 1 ? ` <small>× ${+i.qty}</small>` : ""}</b>${+i.price ? `<small>${brl(est(i))}</small>` : ""}</div>
-      <button class="ib" data-act="shopdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
+      ${itemBtns(i.id)}<button class="ib" data-act="shopdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
   return `<div class="card"><h3>Adicionar item</h3>
       <div class="row3"><input id="shopName" placeholder="Item (ex.: arroz)" maxlength="40" autocomplete="off"><input id="shopQty" type="number" min="1" placeholder="Qtd" inputmode="numeric"><input id="shopPrice" type="number" min="0" step="0.01" placeholder="R$ un." inputmode="decimal"></div>
       <button class="btn" style="margin-top:8px" data-act="shopadd" id="shopAddBtn">＋ Adicionar</button></div>
@@ -139,16 +149,22 @@ function vShop() {
 }
 
 function vWish() {
-  const items = [...S.wishes].sort((a, b) => (a.done - b.done) || ((a.prio || 2) - (b.prio || 2)) || ((a.price || 0) - (b.price || 0)));
+  const items = wishItems(), num = new Map(items.map((i, n) => [i.id, n + 1]));
   const open = items.filter(i => !i.done), done = items.filter(i => i.done);
   const total = open.reduce((a, i) => a + (+i.price || 0), 0), reserve = reserveStats(ui.month).acc;
   const row = i => {
     const url = safeUrl(i.link), p = PRIO[i.prio || 2];
-    return `<div class="li wish ${i.done ? "done" : ""}">
+    if (ui.listEdit === i.id) return `<div class="mvform"><b style="font-size:13px">Editar desejo ${num.get(i.id)}</b>
+      <label class="fld" style="margin:6px 0 0">Desejo<input id="eName" value="${esc(i.name)}" maxlength="60" autocomplete="off"></label>
+      <div class="row" style="margin-top:8px"><label class="fld" style="margin:0">Valor (R$)<input id="ePrice" type="number" min="0" step="0.01" value="${+i.price || ""}" inputmode="decimal"></label>
+        <label class="fld" style="margin:0">Prioridade<select id="ePrio">${Object.entries(PRIO).map(([v, x]) => `<option value="${v}" ${+v === (i.prio || 2) ? "selected" : ""}>${x[0]}</option>`).join("")}</select></label></div>
+      <div class="row" style="margin-top:8px"><label class="fld" style="margin:0">Quem<select id="eWho">${["2", "0", "1"].map(w => `<option value="${w}" ${w === String(i.who ?? "2") ? "selected" : ""}>${esc(name(w))}</option>`).join("")}</select></label>
+        <label class="fld" style="margin:0">Link<input id="eLink" value="${esc(i.link || "")}" placeholder="Opcional" autocomplete="off"></label></div>${editBtns}</div>`;
+    return `<div class="li wish ${i.done ? "done" : ""}"><span class="num">${num.get(i.id)}.</span>
       ${avatar(i.who ?? "2")}
       <div class="m"><b>${esc(i.name)}</b><small><span style="color:${p[1]};font-weight:700">${p[0]}</span>${+i.price ? ` · ${brl(i.price)}` : ""}${url ? ` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">link</a>` : ""}</small></div>
       ${i.done ? `<button class="ib" data-act="wishtoggle" data-id="${i.id}" title="Desfazer">↩</button>` : `<button class="btn sm" data-act="wishbuy" data-id="${i.id}">Comprei</button>`}
-      <button class="ib" data-act="wishdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
+      ${itemBtns(i.id)}<button class="ib" data-act="wishdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
   };
   return `<div class="card"><h3>Novo desejo</h3>
       <input id="wishName" placeholder="O que vocês querem comprar?" maxlength="60" autocomplete="off">

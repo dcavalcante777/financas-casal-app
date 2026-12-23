@@ -28,6 +28,14 @@ const billMonthTx = (b, k) => S.tx.filter(t => t.bill === b.id && t.date.startsW
 const defaultBillCat = () => S.cats.some(c => c.name === "Contas (luz/água/internet)") ? "Contas (luz/água/internet)" : (S.cats.find(c => c.type === "exp" && isHouseCat(c.name)) || {}).name || "";
 const alarmOptions = sel => ALARMS.map(([v, l]) => `<option value="${v}" ${+sel === v ? "selected" : ""}>${l}</option>`).join("");
 
+// Categoria da conta; se ela foi renomeada numa versão antiga do app, usa a do lançamento mais recente da conta.
+function billCat(b) {
+  const has = n => S.cats.some(c => c.name === n);
+  if (has(b.cat)) return b.cat;
+  const t = S.tx.filter(x => x.bill === b.id && has(x.cat)).sort((x, y) => y.date.localeCompare(x.date))[0];
+  return t ? t.cat : b.cat || defaultBillCat();
+}
+
 // Cria o lançamento do mês para cada conta (só de hoje em diante; meses passados ficam como estão).
 function ensureBillTx(months) {
   const cur = ym(today); let n = 0;
@@ -35,7 +43,11 @@ function ensureBillTx(months) {
     if (k < cur || (b.from && k < b.from) || billMonthTx(b, k).length) return;
     const id = billTxId(b, k);
     if (S.dead[id]) return; // o usuário excluiu esse mês de propósito
-    S.tx.push({ id, type: "exp", desc: b.name, amount: +b.amount || 0, date: billDate(k, b.day), cat: b.cat || defaultBillCat(), who: String(b.who ?? "2"), paid: false, bill: b.id, fixed: true });
+    const t = { id, type: "exp", desc: b.name, amount: +b.amount || 0, date: billDate(k, b.day), cat: billCat(b), who: String(b.who ?? "2"), paid: false, bill: b.id, fixed: true };
+    // Criado pelo app, não pela pessoa: leva a data da conta, e não a de agora, para nunca vencer
+    // um pagamento, edição ou exclusão que o outro aparelho já tenha feito nesse mês.
+    sig[id] = JSON.stringify(t);
+    S.tx.push({ ...t, u: b.u || 1 });
     n++;
   }));
   if (n) save();
