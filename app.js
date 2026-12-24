@@ -195,6 +195,7 @@ const TITLES = { more:"Mais", dash: "Início", tx: "Extrato", goals: "Metas e po
 
 function render() {
   ensureBillTx([ym(today), shiftMonth(ym(today), 1), ...(ui.view === "house" ? [ui.month] : [])]);
+  document.body.dataset.page=ui.view;
   $("#title").textContent = TITLES[ui.view];
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === (["house","goals","year","cats","settings"].includes(ui.view) ? "more" : ui.view)));
   const yearView = ui.view === "year" && ui.repTab === "geral", settings = ["settings", "cats", "lists","more"].includes(ui.view);
@@ -202,7 +203,8 @@ function render() {
   $("#period").innerHTML = yearView
     ? `<button data-act="prev">‹</button><b>${ui.year}</b><button data-act="next">›</button>`
     : `<button data-act="prev">‹</button><b>${monthLabel(ui.month)}</b><button data-act="next">›</button>`;
-  $("#app").innerHTML = ({ more: () => ["goals","house","year","cats","settings"].map(k=>`<button class="card menuitem" data-act="view" data-v="${k}">${TITLES[k]} <span>›</span></button>`).join(""), dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
+  $("#app").innerHTML = ({ more: () => `<button class="card menuitem" data-theme-open>Tema <span class="themeName"></span></button>` + ["goals","house","year","cats","settings"].map(k=>`<button class="card menuitem" data-act="view" data-v="${k}">${TITLES[k]} <span>›</span></button>`).join(""), dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
+  if(ui.view==="more") document.querySelector(".themeName").textContent=document.querySelector("#themes [aria-pressed=true] span").firstChild.textContent;
   updateBell(); refreshPerson();
 }
 

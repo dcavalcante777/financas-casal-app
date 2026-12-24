@@ -1,5 +1,5 @@
 // Cache para funcionar offline. Com internet, usa sempre a versão publicada e renova a cópia offline.
-const V = "financas-v8", FILES = ["./", "index.html", "style.css", "views.js", "extras.js", "pdf.js", "house.js", "save.js", "person.js", "app.js", "sync.js", "scan.js", "firebase-config.js", "icon.svg", "manifest.webmanifest"];
+const V = "financas-v9", FILES = ["./", "index.html", "style.css", "themes.css", "themes.js", "views.js", "extras.js", "pdf.js", "house.js", "save.js", "person.js", "app.js", "sync.js", "scan.js", "firebase-config.js", "icon.svg", "manifest.webmanifest"];
 self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("financas-v") && x !== V).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener("fetch", e => {

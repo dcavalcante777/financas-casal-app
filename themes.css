@@ -1,0 +1,57 @@
+:root{--bg:#fff;--ink:#111825;--blue:#174fde;--mut:#505e71;--line:#e2e7ef;--bbg:#eaf1ff;--on:#fff;--banner:var(--card);--accent:var(--blue)}
+:root[data-theme=premium]{color-scheme:dark;--bg:#071622;--card:#102636;--ink:#f4f9ff;--mut:#b4c8d9;--blue:#66efbe;--on:#062622;--line:#294558;--bbg:#143947;--gbg:#103932;--rbg:#44242e;--abg:#44351f;--green:#72efbf;--red:#ff98a3;--amber:#ffc170;--banner:radial-gradient(ellipse at top right,#077651,transparent 70%),#02372f}
+:root:is([data-theme=birds],[data-theme=panda]){--bg:#fff8f4;--card:#fffdfa;--ink:#411543;--blue:#802583;--line:#f0dfec;--mut:#725a70;--bbg:#f1e2f9;--banner:linear-gradient(115deg,#f1e3fa,#e9d5f4);--rbg:#ffe2d7;--gbg:#f1e4fa}
+:root[data-theme=panda]{--bg:#fff9f5;--blue:#653580;--ink:#36223e;--banner:linear-gradient(115deg,#f3e7ff,#ecdcf6 58%,#fbe3de);--gbg:#e3f2e9}
+.top,.period button,.bell{color:var(--ink);background:var(--bg)}
+.top{border-bottom:1px solid var(--line);padding-block:calc(10px + env(safe-area-inset-top)) 10px}
+.period{max-width:390px;margin:6px auto 0;background:var(--bbg);border-radius:28px}
+.period button{color:var(--blue);background:none}
+.tabs,dialog,.card.hero,.prowbtn,.paid,.seg input:checked+span,input,select{background:var(--card);color:var(--ink)}
+.card{box-shadow:0 0 0 1px var(--line)}
+.headline{background:var(--banner);color:var(--ink);position:relative}
+.headline .line{color:inherit;border-color:transparent;display:grid;gap:3px;font-size:14px}
+.headline .line b{font-size:19px;color:var(--accent)}
+.headline strong{font-size:clamp(25px,7.7vw,35px);overflow-wrap:anywhere}
+.headline:after,.basket:after{content:"";position:absolute;background:var(--art,none) center bottom/contain no-repeat;pointer-events:none}
+.headline:after{bottom:9px;right:8px;width:36%;height:78px}
+.basket{position:relative}
+.basket:after{width:64px;height:45px;top:-31px;right:8px}
+:root:is([data-theme=birds],[data-theme=panda]) .basket{margin-top:34px}
+:root:is([data-theme=birds],[data-theme=panda]) .headline .line{padding-right:36%}
+:root:is([data-theme=birds],[data-theme=panda]) .aisle summary{background:var(--bbg);margin:0 -16px;padding-inline:16px;border-radius:17px}
+:root:is([data-theme=birds],[data-theme=panda]) .aisle:nth-of-type(odd) summary{background:var(--rbg)}
+[data-theme=premium] .headline:after{background:repeating-radial-gradient(ellipse at right,transparent 0 6px,#87efc244 7px,transparent 8px);height:100%;bottom:0;right:0;mask-image:linear-gradient(90deg,transparent,#000)}
+[data-theme=minimal] .card{border-radius:12px}
+[data-theme=minimal] .card.hero{box-shadow:none;border-bottom:1px solid var(--line)}
+[data-theme=minimal] .headline{padding-left:16px;border-bottom:1px solid var(--line)}
+.btn:not(.ghost,.danger),.seg2 button.on:not(.danger),.tabs [data-v=new] svg,.pillbtn,.bell span{color:var(--on)}
+.btn.ghost,.seg{background:var(--line)}
+.tx2.open{background:var(--abg)}
+.tx2.late{background:var(--rbg)}
+.aisle summary span,.basket button,.av{background:var(--bbg);color:var(--blue)}
+.aisle .tg{accent-color:var(--blue)}
+.basket progress{accent-color:var(--blue)}
+.tabs [data-v=new] svg{margin-top:-6px;width:32px;height:32px}
+.themeName{color:var(--blue);font-weight:600}
+.themeName:after{content:"  ›"}
+#themes{padding:20px}
+#themes h2,#themes p{margin:0 0 10px}
+#themes p,#themes small{font-size:14px;color:var(--mut)}
+#themes button{width:100%;min-height:46px}
+#themes [data-choice]{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:16px;padding:10px;margin:10px 0;background:var(--card);color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer}
+#themes small{display:block;font-weight:400}
+#themes [aria-pressed=true]{border-color:var(--blue)}
+#themes [aria-pressed=true]:after{content:"✓";margin-left:auto;color:var(--blue)}
+#themes i{flex:none;width:60px;height:46px;border-radius:10px;background:var(--art) center/contain no-repeat}
+#themes :is([data-choice=premium],[data-choice=minimal]) i{background-image:linear-gradient(currentColor,currentColor),linear-gradient(currentColor,currentColor);background-size:60% 6px,37% 4px;background-position:10px 14px,10px 26px;background-repeat:no-repeat;box-shadow:inset 0 0 0 1px #8899aa55}
+@media(max-width:360px){.top h1{font-size:15px;padding:0 60px 0 82px;line-height:20px;min-height:36px;display:grid;align-items:center}.basket small{display:block}.headline .line b{font-size:16px}}
+
+
+:root[data-theme=birds],[data-choice=birds] i{--art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20108%22%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%2297%22%20rx%3D%2272%22%20ry%3D%228%22%20fill%3D%22%236a3966%22%20opacity%3D%22.12%22%2F%3E%3Cpath%20stroke%3D%22%2393634e%22%20stroke-width%3D%224%22%20d%3D%22M5%2093Q95%2088%20156%2096%22%2F%3E%3Cpath%20fill%3D%22%23749765%22%20d%3D%22M18%2093Q3%2093%201%2079Q17%2079%2018%2093M144%2094Q145%2080%20160%2078Q159%2093%20144%2094%22%2F%3E%3Cpath%20fill%3D%22%23ba91dc%22%20d%3D%22M2%2089Q16%2078%2020%2050C27%2011%2068%2015%2073%2048Q81%20104%2019%2086Z%22%2F%3E%0A%3Cpath%20fill%3D%22%238959ae%22%20d%3D%22M11%2081Q21%2051%2043%2056Q38%2083%2011%2081%22%2F%3E%0A%3Cpath%20d%3D%22M49%2045q7%209%2014%20-1%22%20fill%3D%22none%22%20stroke%3D%22%23482943%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20fill%3D%22%23ed973a%22%20d%3D%22M71%2047l10%205%20-10%205Z%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%2256%22%20rx%3D%227%22%20ry%3D%224%22%20fill%3D%22%23fcacaa%22%2F%3E%3Cg%20transform%3D%22translate(160%200)%20scale(-1%201)%22%3E%3Cpath%20fill%3D%22%23ffb5a9%22%20d%3D%22M2%2089Q16%2078%2020%2050C27%2011%2068%2015%2073%2048Q81%20104%2019%2086Z%22%2F%3E%0A%3Cpath%20fill%3D%22%23e77f85%22%20d%3D%22M11%2081Q21%2051%2043%2056Q38%2083%2011%2081%22%2F%3E%0A%3Cpath%20d%3D%22M49%2045q7%209%2014%20-1%22%20fill%3D%22none%22%20stroke%3D%22%23482943%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3Cpath%20fill%3D%22%23ed973a%22%20d%3D%22M71%2047l10%205%20-10%205Z%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%2256%22%20rx%3D%227%22%20ry%3D%224%22%20fill%3D%22%23fcacaa%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23db5c7d%22%20d%3D%22M80%2020C56%205%2077%20-2%2080%207C87%20-3%20101%207%2080%2020%22%2F%3E%3C%2Fsvg%3E")}
+
+:root[data-theme=panda],[data-choice=panda] i{--art:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%20108%22%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%2297%22%20rx%3D%2272%22%20ry%3D%228%22%20fill%3D%22%236a3966%22%20opacity%3D%22.12%22%2F%3E%3Cpath%20stroke%3D%22%2393634e%22%20stroke-width%3D%224%22%20d%3D%22M5%2093Q95%2088%20156%2096%22%2F%3E%3Cpath%20fill%3D%22%23749765%22%20d%3D%22M18%2093Q3%2093%201%2079Q17%2079%2018%2093M144%2094Q145%2080%20160%2078Q159%2093%20144%2094%22%2F%3E%3Cg%20fill%3D%22%2330243c%22%3E%0A%3Cellipse%20cx%3D%2240%22%20cy%3D%2278%22%20rx%3D%2231%22%20ry%3D%2224%22%2F%3E%0A%3Cellipse%20fill%3D%22%23fffdf6%22%20cx%3D%2241%22%20cy%3D%2282%22%20rx%3D%2220%22%20ry%3D%2217%22%2F%3E%0A%3Ccircle%20cx%3D%2217%22%20cy%3D%2227%22%20r%3D%2213%22%2F%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2219%22%20r%3D%2213%22%2F%3E%0A%3Cpath%20fill%3D%22%23fffef9%22%20stroke%3D%22%2346334b%22%20stroke-width%3D%221.6%22%20d%3D%22M7%2051Q4%2020%2036%2016Q69%2010%2075%2043Q81%2068%2045%2071Q12%2074%207%2051%22%2F%3E%0A%3Cellipse%20cx%3D%2227%22%20cy%3D%2245%22%20rx%3D%229%22%20ry%3D%2211%22%20transform%3D%22rotate(24%2027%2045)%22%2F%3E%0A%3Cellipse%20cx%3D%2260%22%20cy%3D%2240%22%20rx%3D%228%22%20ry%3D%2210%22%20transform%3D%22rotate(-30%2060%2040)%22%2F%3E%0A%3Cpath%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M23%2045q4%205%209%20-1M56%2040q4%204%208%20-1%22%2F%3E%0A%3Cellipse%20cx%3D%2245%22%20cy%3D%2248%22%20rx%3D%224%22%20ry%3D%222.8%22%2F%3E%0A%3Cpath%20stroke%3D%22%2334223c%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20d%3D%22M40%2053q4%205%2010%20-1%22%2F%3E%0A%3Cg%20fill%3D%22%23ffa9ac%22%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%2256%22%20rx%3D%226%22%20ry%3D%223%22%2F%3E%3Cellipse%20cx%3D%2265%22%20cy%3D%2250%22%20rx%3D%226%22%20ry%3D%223%22%2F%3E%3C%2Fg%3E%0A%3Cellipse%20cx%3D%2220%22%20cy%3D%2292%22%20rx%3D%2211%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2259%22%20cy%3D%2294%22%20rx%3D%2210%22%20ry%3D%228%22%2F%3E%0A%3Cellipse%20cx%3D%2263%22%20cy%3D%2277%22%20rx%3D%2213%22%20ry%3D%227%22%20transform%3D%22rotate(-25%2063%2077)%22%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%22translate(160%200)%20scale(-1%201)%22%3E%3Cg%20fill%3D%22%2330243c%22%3E%0A%3Cellipse%20cx%3D%2240%22%20cy%3D%2278%22%20rx%3D%2231%22%20ry%3D%2224%22%2F%3E%0A%3Cellipse%20fill%3D%22%23fffdf6%22%20cx%3D%2241%22%20cy%3D%2282%22%20rx%3D%2220%22%20ry%3D%2217%22%2F%3E%0A%3Ccircle%20cx%3D%2217%22%20cy%3D%2227%22%20r%3D%2213%22%2F%3E%3Ccircle%20cx%3D%2262%22%20cy%3D%2219%22%20r%3D%2213%22%2F%3E%0A%3Cpath%20fill%3D%22%23fffef9%22%20stroke%3D%22%2346334b%22%20stroke-width%3D%221.6%22%20d%3D%22M7%2051Q4%2020%2036%2016Q69%2010%2075%2043Q81%2068%2045%2071Q12%2074%207%2051%22%2F%3E%0A%3Cellipse%20cx%3D%2227%22%20cy%3D%2245%22%20rx%3D%229%22%20ry%3D%2211%22%20transform%3D%22rotate(24%2027%2045)%22%2F%3E%0A%3Cellipse%20cx%3D%2260%22%20cy%3D%2240%22%20rx%3D%228%22%20ry%3D%2210%22%20transform%3D%22rotate(-30%2060%2040)%22%2F%3E%0A%3Cpath%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-width%3D%222%22%20d%3D%22M23%2045q4%205%209%20-1M56%2040q4%204%208%20-1%22%2F%3E%0A%3Cellipse%20cx%3D%2245%22%20cy%3D%2248%22%20rx%3D%224%22%20ry%3D%222.8%22%2F%3E%0A%3Cpath%20stroke%3D%22%2334223c%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20d%3D%22M40%2053q4%205%2010%20-1%22%2F%3E%0A%3Cg%20fill%3D%22%23ffa9ac%22%3E%3Cellipse%20cx%3D%2220%22%20cy%3D%2256%22%20rx%3D%226%22%20ry%3D%223%22%2F%3E%3Cellipse%20cx%3D%2265%22%20cy%3D%2250%22%20rx%3D%226%22%20ry%3D%223%22%2F%3E%3C%2Fg%3E%0A%3Cellipse%20cx%3D%2220%22%20cy%3D%2292%22%20rx%3D%2211%22%20ry%3D%229%22%2F%3E%3Cellipse%20cx%3D%2259%22%20cy%3D%2294%22%20rx%3D%2210%22%20ry%3D%228%22%2F%3E%0A%3Cellipse%20cx%3D%2263%22%20cy%3D%2277%22%20rx%3D%2213%22%20ry%3D%227%22%20transform%3D%22rotate(-25%2063%2077)%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23db5c7d%22%20d%3D%22M80%2020C56%205%2077%20-2%2080%207C87%20-3%20101%207%2080%2020%22%2F%3E%3C%2Fsvg%3E")}
+:root:is([data-theme=birds],[data-theme=panda]) .basket{margin-top:42px}
+/* textos com cor fixa no código, ilegíveis no tema escuro */
+.svgc text,.donut text,.pbox h4{fill:var(--mut);color:var(--mut)}
+.donut text:first-of-type{fill:var(--ink)}
+[data-theme=premium] .seg2 button.on.danger{color:#3a0d14}
