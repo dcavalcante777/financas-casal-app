@@ -191,18 +191,18 @@ function lineChart(rows) {
 }
 
 /* ---------- views ---------- */
-const TITLES = { dash: "Dashboard", tx: "Lançamentos", goals: "Metas e poupança", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
+const TITLES = { more:"Mais", dash: "Início", tx: "Extrato", goals: "Metas e poupança", year: "Relatórios", settings: "Ajustes", cats: "Categorias", lists: "Listas", house: "Despesas da casa" };
 
 function render() {
   ensureBillTx([ym(today), shiftMonth(ym(today), 1), ...(ui.view === "house" ? [ui.month] : [])]);
   $("#title").textContent = TITLES[ui.view];
-  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === (ui.view === "cats" ? "settings" : ui.view)));
-  const yearView = ui.view === "year" && ui.repTab === "geral", settings = ["settings", "cats", "lists"].includes(ui.view);
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.v === (["house","goals","year","cats","settings"].includes(ui.view) ? "more" : ui.view)));
+  const yearView = ui.view === "year" && ui.repTab === "geral", settings = ["settings", "cats", "lists","more"].includes(ui.view);
   $("#period").style.display = settings ? "none" : "flex";
   $("#period").innerHTML = yearView
     ? `<button data-act="prev">‹</button><b>${ui.year}</b><button data-act="next">›</button>`
     : `<button data-act="prev">‹</button><b>${monthLabel(ui.month)}</b><button data-act="next">›</button>`;
-  $("#app").innerHTML = ({ dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
+  $("#app").innerHTML = ({ more: () => ["goals","house","year","cats","settings"].map(k=>`<button class="card menuitem" data-act="view" data-v="${k}">${TITLES[k]} <span>›</span></button>`).join(""), dash: vDash, tx: vTx, goals: vMetas, year: vReports, settings: vSettings, cats: vCats, lists: vLists, house: vHouse })[ui.view]();
   updateBell(); refreshPerson();
 }
 
@@ -210,8 +210,10 @@ function vDash() {
   const arr = inMonth(ui.month), t = totals(arr), res = t.inc - t.exp;
   const acc = accumulated(ui.month), prev = accumulated(shiftMonth(ui.month, -1));
   const open = arr.filter(x => x.type === "exp" && !x.paid);
-  const late = open.filter(x => x.date < todayStr), td = open.filter(x => x.date === todayStr), soon = open.filter(x => x.date > todayStr);
   const openTot = open.reduce((a, x) => a + x.amount, 0);
+  const cutoff = ui.month < ym(today) ? new Date(Date.parse(shiftMonth(ui.month,1)+"-01")-86400000).toISOString().slice(0,10) : todayStr;
+  const actual = initialTotal()+S.tx.filter(i=>i.paid && i.date<=cutoff && i.date.slice(0,7)<=ui.month).reduce((v,i)=>v+(i.type==="inc"?i.amount:-i.amount),0);
+  const incoming=arr.filter(i=>i.type==="inc"&&!i.paid).reduce((v,i)=>v+i.amount,0);
   const cats = byCategory(arr, "exp");
   const ind = [0, 1].map(i => {
     const r = arr.reduce((a, x) => a + (x.type === "inc" ? share(x, i) : 0), 0), d = arr.reduce((a, x) => a + (x.type === "exp" ? share(x, i) : 0), 0);
@@ -220,14 +222,16 @@ function vDash() {
   return `
   <div class="grid two">
    <div>
-    ${alertBanner()}
-    <div class="card"><h3>Contas em aberto <span class="lbl" style="float:right">${brl(openTot)}</span></h3>
-      <div class="chips"><div class="chip r"><b>${late.length}</b>Vencidas</div><div class="chip a"><b>${td.length}</b>Hoje</div><div class="chip n"><b>${soon.length}</b>A vencer</div></div></div>
-    <div class="card hero"><h3>Resumo combinado — ${monthLabel(ui.month)}</h3>
-      <div class="lbl">Saldo acumulado</div><div class="big ${acc < 0 ? "neg" : "pos"}">${brl(acc)}</div>
-      <div class="kpis"><div class="kpi g"><span class="lbl">Receitas totais</span><b class="pos">${brl(t.inc)}</b></div><div class="kpi r"><span class="lbl">Despesas totais</span><b class="neg">${brl(t.exp)}</b></div></div>
-      <div style="margin-top:12px"><div class="line"><span>Resultado do mês</span><b class="${res < 0 ? "neg" : "pos"}">${brl(res)}</b></div><div class="line"><span>Saldo mês anterior</span><b>${brl(prev)}</b></div></div>
-      ${balancesCard()}</div>
+    <div class="card hero">
+      <div class="headline"><span>Saldo até ${new Date(cutoff+"T12:00").toLocaleDateString("pt-BR")}</span><strong>${brl(actual)}</strong>
+      <div class="line">Previsão no fim do mês <b>${brl(acc)}</b></div></div>
+      <div class="line">A pagar <b>${brl(openTot)}</b></div>
+      <div class="line">A receber <b>${brl(incoming)}</b></div>
+      <div class="kpis"><div class="kpi g"><span class="lbl">Receitas previstas</span><b class="pos">${brl(t.inc)}</b></div><div class="kpi r"><span class="lbl">Despesas previstas</span><b class="neg">${brl(t.exp)}</b></div></div>
+      <div style="margin-top:12px"><div class="line"><span>Resultado previsto</span><b class="${res < 0 ? "neg" : "pos"}">${brl(res)}</b></div><div class="line"><span>Saldo mês anterior</span><b>${brl(prev)}</b></div></div>
+      </div>
+    ${ui.month===ym(today)?alertBanner():""}
+    <div class="card">${balancesCard()}</div>
     ${reserveCard(ui.month)}
     <div class="grid two">${ind}</div>
    </div>
@@ -311,7 +315,7 @@ function openForm(id, pre = {}) {
   $("#dlgTitle").textContent = editing ? "Editar lançamento" : "Novo lançamento";
   form.who.innerHTML = `<option value="" hidden>Escolha…</option>` + ["0", "1", "2"].map(w => `<option value="${w}" ${t.who === w ? "selected" : ""}>${esc(name(w))}</option>`).join("");
   form.type.value = t.type; fillCats(t.type, t.cat);
-  form.desc.value = t.desc; form.amount.value = t.amount; form.date.value = t.date; form.paid.checked = t.paid; form.repeat.value = 1;
+  form.desc.value = t.desc; form.amount.value = t.amount; form.date.value = t.date; form.paid.checked = editing ? t.paid : t.paid && t.date<=todayStr; form.repeat.value = 1;
   form.rep.value = "once"; $("#repN").hidden = true;
   $("#repeatWrap").hidden = !!editing; $("#delBtn").hidden = !editing;
   $("#scanWrap").hidden = !!editing; $("#scanMsg").textContent = "";
@@ -319,6 +323,7 @@ function openForm(id, pre = {}) {
 }
 form.addEventListener("change", e => {
   if (e.target.name === "type") fillCats(e.target.value);
+  if(e.target.name==="date" && !editing && form.date.value>todayStr) form.paid.checked=false;
   if (e.target.name === "rep") { const v = e.target.value; $("#repN").hidden = v === "once"; form.repeat.value = v === "fixed" ? 12 : 2; }
 });
 $("#cancelBtn").onclick = () => dlg.close();
@@ -484,7 +489,7 @@ document.addEventListener("click", e => {
     txs.forEach(t => { t.paid = !allPaid; t.paidAt = t.paid ? todayStr : undefined; }); save(); render();
   }
   else if (a === "cathouse") { const c = S.cats[+el.dataset.i]; c.house = !isHouseCat(c.name); save(); render(); }
-  else if (a === "bell") { ui.view = "dash"; render(); scrollTo(0, 0); }
+  else if (a === "bell") { ui.month=ym(today); ui.view = "dash"; render(); scrollTo(0, 0); }
   else if (a === "listtab") { ui.listTab = el.dataset.t; ui.listEdit = null; render(); }
   else if (a === "listpdf") downloadList(ui.listTab);
   else if (a === "listedit") { ui.listEdit = el.dataset.id; render(); const i = $("#eName"); if (i) i.focus(); }
@@ -492,21 +497,22 @@ document.addEventListener("click", e => {
   else if (a === "listsave") {
     const wish = ui.listTab === "wish", i = (wish ? S.wishes : S.shop).find(x => x.id === ui.listEdit), n = $("#eName").value.trim();
     if (i) {
-      if (!n) return $("#eName").focus();
+      if (!n) return $("#eName").focus(); const sector=wish?"":readSector("editSector"); if(sector===null)return; if(!wish) folded.delete(sector || guessSector(n));
       i.name = n; i.price = Math.max(0, parseFloat($("#ePrice").value) || 0);
       if (wish) { i.prio = +$("#ePrio").value; i.who = $("#eWho").value; i.link = $("#eLink").value.trim(); }
-      else i.qty = Math.max(1, parseInt($("#eQty").value) || 1);
+      else { i.qty = Math.max(1, parseInt($("#eQty").value) || 1); i.sector = sector; }
       save();
     }
     ui.listEdit = null; render();
   }
   else if (a === "shopadd") {
     const n = $("#shopName").value.trim(); if (!n) return $("#shopName").focus();
-    S.shop.push({ id: uid(), name: n, qty: Math.max(1, parseInt($("#shopQty").value) || 1), price: parseFloat($("#shopPrice").value) || 0, done: false });
-    save(); render(); $("#shopName").focus();
+    const sector=readSector("sector"); if(sector===null)return; folded.delete(sector || guessSector(n)); S.shop.push({ sector, id: uid(), name: n, qty: Math.max(1, parseInt($("#shopQty").value) || 1), price: Math.max(0,parseFloat($("#shopPrice").value) || 0), done: false });
+    ui.adding=true; save(); render(); $("#shopName").focus();
   }
   else if (a === "shoptoggle") { const i = S.shop.find(x => x.id === el.dataset.id); i.done = !i.done; save(); render(); }
-  else if (a === "shopdel") { S.shop = S.shop.filter(x => x.id !== el.dataset.id); save(); render(); }
+  else if(a==="pending"){ui.onlyPending=!ui.onlyPending;ui.listEdit=null;render()}
+  else if (a === "shopdel") { if(!confirm("Remover este item?"))return; S.shop = S.shop.filter(x => x.id !== el.dataset.id); save(); render(); }
   else if (a === "shopclear") { if (confirm("Remover os itens já comprados da lista?")) { S.shop = S.shop.filter(x => !x.done); save(); render(); } }
   else if (a === "shopbuy") {
     const got = S.shop.filter(x => x.done), total = got.reduce((s, x) => s + (+x.price || 0) * (+x.qty || 1), 0);

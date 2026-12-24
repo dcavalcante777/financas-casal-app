@@ -70,7 +70,7 @@ function listPdf(kind) {
   const wish = kind === "wish", items = wish ? wishItems() : shopItems();
   const val = i => (+i.price || 0) * (wish ? 1 : +i.qty || 1), money = v => v ? brl(v) : "–";
   const rows = done => items.map((i, n) => ({ i, n: n + 1 })).filter(x => !!x.i.done === done).map(({ i, n }) => ({
-    done, v: val(i), cells: wish ? [String(n), i.name, PRIO[i.prio || 2][0], name(i.who ?? "2"), money(val(i))]
+    sector: wish?"":sectorOf(i), done, v: val(i), cells: wish ? [String(n), i.name, PRIO[i.prio || 2][0], name(i.who ?? "2"), money(val(i))]
       : [String(n), i.name, String(+i.qty || 1), money(+i.price), money(val(i))]
   }));
   const section = (title, r) => { const t = r.reduce((a, x) => a + x.v, 0); return { title, rows: r, total: t ? "Total: " + brl(t) : "" }; };
@@ -79,7 +79,7 @@ function listPdf(kind) {
     sub: `Finanças a Dois · ${todayStr.split("-").reverse().join("/")} · ${items.length} ${items.length === 1 ? "item" : "itens"}`,
     cols: wish ? [{ t: "Nº", x: 60, w: 26 }, { t: "Desejo", x: 90, w: 215 }, { t: "Prioridade", x: 315, w: 60 }, { t: "Quem", x: 380, w: 85 }, { t: "Valor", x: 470, w: 85, right: true }]
       : [{ t: "Nº", x: 60, w: 26 }, { t: "Item", x: 90, w: 230 }, { t: "Qtd", x: 325, w: 40, right: true }, { t: "Valor un.", x: 375, w: 85, right: true }, { t: "Total", x: 470, w: 85, right: true }],
-    sections: [section(wish ? "Desejos" : "Para comprar", rows(false)), section(wish ? "Já realizados" : "No carrinho", rows(true))]
+    sections: !wish ? [...sectors().map(k=>section(k,rows(false).filter(r=>r.sector===k))).filter(s=>s.rows.length),section("No carrinho",rows(true))] : [section(wish ? "Desejos" : "Para comprar", rows(false)), section(wish ? "Já realizados" : "No carrinho", rows(true))]
   });
 }
 

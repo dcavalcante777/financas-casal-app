@@ -210,3 +210,38 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 .phead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .pbox h4{margin:14px 0 2px;font-size:13px;color:#475569}
 .pbox .btnrow{margin-top:14px}
+
+[hidden]{display:none!important}
+:root{--blue:#086c62;--navy:#112c3c;--bg:#f3f6f7;--mut:#526574;--green:#08735a;--red:#b63747}
+.top{background:#112c3c}
+.top h1{line-height:36px;margin:0}
+.tabs button{font-size:12px;align-items:center;gap:5px;padding:9px 0}
+.tabs svg{width:23px;height:23px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
+.tabs [data-v=new] svg{background:var(--blue);color:white;border-radius:50%;padding:6px;width:38px;height:38px;margin-top:-15px}
+.tabs button[data-v=new]{overflow:visible}
+.menuitem{display:flex;width:100%;justify-content:space-between;border:0;font:inherit;color:var(--ink);cursor:pointer}
+.filters input{flex:1 0 100%}
+.card{border-radius:18px;box-shadow:0 2px 5px #13293608}
+.card.hero{background:white;overflow:hidden}
+.headline{background:linear-gradient(115deg,#112c3c,#075d58);color:#fff;margin:-16px -16px 14px;padding:20px}
+.headline strong{font-size:clamp(24px,7vw,34px);display:block;letter-spacing:-1px;margin:4px 0 14px}
+.headline .line{color:white;border-color:#ffffff44}
+.aisle summary{font-weight:700;cursor:pointer;padding:14px 0;overflow-wrap:anywhere}
+.aisle summary span{float:right;background:#e4f5ee;color:#086653;font-size:13px;padding:3px 10px;border-radius:20px}
+.card.aisle{padding-block:0}
+.aisle .li{border-top:1px solid var(--line);gap:6px}
+.aisle .m{overflow-wrap:anywhere}
+.aisle .ib{min-width:38px;min-height:42px}
+.aisle .tg{width:24px;height:24px;accent-color:var(--blue)}
+.basket button{float:right;border:none;background:#e4f5ee;color:#086653;font-weight:bold;padding:9px;border-radius:10px;cursor:pointer}
+.basket progress{display:block;width:100%;height:12px;accent-color:var(--blue);margin:15px 0 8px}
+#sector,#editSector,#sectorNew,#editSectorNew,#shopAddBtn{width:100%;margin-top:8px}
+#form .actions .btn[type=submit]{flex:1}
+#form input[name=amount]{font-size:20px;font-weight:700}
+
+
+
+.seg2 button.on:not(.danger){background:var(--blue)}
+.addshop summary{color:var(--blue);font-weight:700;cursor:pointer}
+.addshop[open] summary{margin-bottom:12px}
+.aisle .m b{font-size:16px}

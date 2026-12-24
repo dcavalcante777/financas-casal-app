@@ -17,9 +17,9 @@ function vTx() {
     (!ui.fType || t.type === ui.fType) && (!ui.fWho || t.who === ui.fWho) &&
     (!ui.q || (t.desc + " " + t.cat).toLowerCase().includes(ui.q.toLowerCase())));
   arr.sort((a, b) => b.date.localeCompare(a.date));
-  const chips = `<div class="mchips">${[-1, 0, 1].map(n => { const k = shiftMonth(ui.month, n); return `<button class="${n === 0 ? "on" : ""}" data-act="setmonth" data-k="${k}">${monthName(k)}</button>`; }).join("")}</div>`;
+  const chips = "";
   const filters = `<div class="filters">
-    <input id="q" placeholder="Pesquise por um lançamento" value="${esc(ui.q)}">
+    <input id="q" placeholder="Buscar no extrato" value="${esc(ui.q)}">
     <select id="fType"><option value="">Tudo</option><option value="exp" ${ui.fType === "exp" ? "selected" : ""}>Despesas</option><option value="inc" ${ui.fType === "inc" ? "selected" : ""}>Receitas</option></select>
     <select id="fWho"><option value="">Todos</option>${["0", "1", "2"].map(w => `<option value="${w}" ${ui.fWho === w ? "selected" : ""}>${esc(name(w))}</option>`).join("")}</select></div>`;
   if (!arr.length) return chips + filters + `<div class="empty">Nenhum lançamento. Toque em <b>+</b> para adicionar.</div>`;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1e3a8a">
+<meta name="theme-color" content="#112c3c">
 <title>Finanças a Dois</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -19,18 +19,7 @@
 
 <main id="app"></main>
 
-<nav class="tabs" id="tabs">
-  <button data-act="view" data-v="dash"><span>▦</span>Painel</button>
-  <button data-act="view" data-v="tx"><span>≡</span>Lançar</button>
-  <button data-act="view" data-v="goals"><span>◎</span>Metas</button>
-  <button data-act="view" data-v="house"><span>⌂</span>Casa</button>
-  <button data-act="view" data-v="lists"><span>☰</span>Listas</button>
-  <button data-act="view" data-v="year"><span>▤</span>Relatórios</button>
-  <button data-act="view" data-v="settings"><span>⚙</span>Ajustes</button>
-</nav>
-
-<button class="fab" data-act="new" aria-label="Novo lançamento">+</button>
-
+<nav class="tabs" id="tabs"><button data-act="view" data-v="dash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Início</button><button data-act="view" data-v="tx"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3H19V21L16 19L12 21L8 19L5 21ZM9 8H15M9 12H15"/></svg>Extrato</button><button data-act="new" data-v="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12H19M12 5V19"/></svg>Adicionar</button><button data-act="view" data-v="lists"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6L5 8L8 4M11 6H21M3 13L5 15L8 11M11 13H21M11 20H21"/></svg>Listas</button><button data-act="view" data-v="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H20"/></svg>Mais</button></nav>
 <dialog id="dlg">
   <form id="form" method="dialog">
     <h2 id="dlgTitle">Novo lançamento</h2>

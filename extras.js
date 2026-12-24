@@ -79,11 +79,11 @@ function alertBanner() {
   const list = dueAlerts();
   if (!list.length) return "";
   const total = list.reduce((a, x) => a + x.t.amount, 0);
-  return `<div class="card alertcard"><h3>⏰ Contas para pagar <span class="lbl" style="float:right">${brl(total)}</span></h3>
+  return `<div class="card alertcard"><h3>⏰ Próximos vencimentos <span class="lbl" style="float:right">${brl(total)}</span></h3>
     ${list.slice(0, 6).map(({ t, d }) => `<div class="arow ${d < 0 ? "late" : d <= 1 ? "soon" : ""}" data-act="edit" data-id="${t.id}">
       <div class="m"><b>${esc(t.desc)}</b><small>${dueLabel(d)} · ${new Date(t.date + "T12:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}</small></div>
       <b>${brl(t.amount)}</b><button class="btn sm" data-act="toggle" data-id="${t.id}">Paguei</button></div>`).join("")}
-    ${list.length > 6 ? `<p class="note">+ ${list.length - 6} outras contas. Veja em Lançamentos.</p>` : ""}</div>`;
+    ${list.length > 6 ? `<p class="note">+ ${list.length - 6} outras contas. Veja no Extrato.</p>` : ""}</div>`;
 }
 
 function updateBell() {
@@ -117,11 +117,78 @@ const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 
 function vLists() {
   const tabs = `<div class="seg2"><button class="${ui.listTab === "shop" ? "on" : ""}" data-act="listtab" data-t="shop">🛒 Mercado</button><button class="${ui.listTab === "wish" ? "on" : ""}" data-act="listtab" data-t="wish">🎁 Desejos</button></div>`;
-  return tabs + `<button class="btn ghost" style="width:100%;margin-bottom:12px" data-act="listpdf">⬇ Baixar lista (PDF)</button>` + (ui.listTab === "wish" ? vWish() : vShop());
+  return tabs + (ui.listTab==="shop" ? vShop() : vWish()) + `<button class="btn ghost" style="width:100%;margin-bottom:12px" data-act="listpdf">⬇ Baixar lista (PDF)</button>`;
 }
 
 // Ordem em que os itens aparecem (e são numerados), na tela e no PDF.
-const shopItems = () => [...S.shop].sort((a, b) => (a.done - b.done) || (a.name > b.name ? 1 : -1));
+const aisles = {
+  "Frutas e verduras": "banana maca uva pera manga melao melancia limao laranja abacaxi abacate morango mamao kiwi tomate alface couve cenoura batata cebola alho abobrinha abobora brocolis espinafre pepino pimentao rucula repolho beterraba verduras frutas legumes cheiro-verde",
+  "Padaria": "pao paes bisnaga torrada bolo croissant",
+  "Laticínios": "leite queijo mussarela mucarela iogurte yogurt manteiga requeijao nata coalhada ricota margarina ",
+  "Carnes e ovos": "carne frango peixe file bife linguica salmao tilapia ovo ovos picanha patinho alcatra bacon peito de frango",
+  "Mercearia": "arroz feijao macarrao azeite oleo acucar sal farinha cafe aveia molho extrato milho biscoito bolacha chocolate granola tapioca atum sardinha tempero condensado coco",
+  "Bebidas": "agua suco refrigerante cerveja vinho cha coca guarana",
+  "Congelados": "sorvete lasanha pizza nuggets hamburguer congelados",
+  "Limpeza e higiene": "sabao sabonete detergente desinfetante amaciante shampoo xampu condicionador desodorante esponja absorvente fralda papel escova alcool multiuso limpador ",
+  "Pets": "racao petisco areia",
+  "Outros": ""
+};
+function guessSector(name) {
+  const key = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+  if (/^agua sanitaria/.test(key)) return "Limpeza e higiene";
+  if (/^leite (de coco|condensado)/.test(key)) return "Mercearia";
+  if (/^creme de leite/.test(key)) return "Laticínios";
+  if (/^(saco de lixo|fio dental|pasta de dente|creme dental|escova dental)/.test(key)) return "Limpeza e higiene";
+  const first = key.split(/\s/)[0];
+  return Object.keys(aisles).find(k => aisles[k].split(" ").some(w => w && w.length>1 && (first===w || first===w+"s"))) || "Outros";
+}
+const sectorOf = i => i.sector || guessSector(i.name);
+const sectors = () => [...new Set([...Object.keys(aisles).slice(0,-1), ...S.shop.map(sectorOf).filter(k=>k!=="Outros"), "Outros"])];
+function sectorInput(id, current="") {
+  return `<select id="${id}" aria-label="Setor do mercado"><option value="">Automático pelo nome</option>${sectors().map(k=>`<option ${k===current?"selected":""}>${esc(k)}</option>`).join("")}<option value="">+ Criar bloco…</option></select>
+  <input id="${id}New" maxlength="30" placeholder="Nome do bloco" aria-label="Nome do bloco" hidden>`;
+}
+document.addEventListener("change", e=>{
+  const s=e.target;
+  if (!["sector","editSector"].includes(s.id)) return;
+  const field=$("#"+s.id+"New");
+  field.hidden=s.selectedIndex!==s.options.length-1;
+  if (!field.hidden) field.focus();
+});
+function readSector(id) {
+  const field=$("#"+id+"New");
+  if(field.hidden) return $("#"+id).value;
+  const value=field.value.trim();
+  if(!value){field.focus();return null}
+  return sectors().find(k=>k.toLowerCase()===value.toLowerCase()) || value;
+}
+const folded = new Set();
+function grouped(items,row){
+  const groups=new Map();
+  for(const item of items){
+    const key=sectorOf(item);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(item);
+  }
+  return [...groups].map(([key,all])=>{
+    const pending=all.filter(i=>!i.done);
+    if(ui.onlyPending && !pending.length) return "";
+    const shown=ui.onlyPending?pending:all;
+    return `<details class="card aisle" data-sector="${esc(key)}" ${folded.has(key)?"":"open"}>
+      <summary>${esc(key)} <span>${all.length-pending.length}/${all.length}</span></summary>
+      ${shown.map(row).join("")}</details>`;
+  }).join("");
+}
+document.addEventListener("toggle",e=>{
+  const d=e.target;
+  if(d.isConnected && d.matches("details.addshop")) ui.adding=d.open;
+  if(d.isConnected && d.matches("details.aisle")) folded[d.open?"delete":"add"](d.dataset.sector);
+},true);
+const shopItems = () => {
+  const order=sectors();
+  return [...S.shop].sort((a,b)=>order.indexOf(sectorOf(a))-order.indexOf(sectorOf(b)) || a.name.localeCompare(b.name,"pt-BR"));
+};
+
 const wishItems = () => [...S.wishes].sort((a, b) => (a.done - b.done) || ((a.prio || 2) - (b.prio || 2)) || ((a.price || 0) - (b.price || 0)));
 const editBtns = `<div class="btnrow" style="margin-top:8px"><button class="btn" data-act="listsave" id="editOk">Salvar</button><button class="btn ghost" data-act="listcancel">Cancelar</button></div>`;
 const itemBtns = id => `<button class="ib" data-act="listedit" data-id="${id}" aria-label="Editar">✏️</button>`;
@@ -134,17 +201,20 @@ function vShop() {
   const row = i => ui.listEdit === i.id ? `<div class="mvform"><b style="font-size:13px">Editar item ${num.get(i.id)}</b>
       <label class="fld" style="margin:6px 0 0">Item<input id="eName" value="${esc(i.name)}" maxlength="40" autocomplete="off"></label>
       <div class="row" style="margin-top:8px"><label class="fld" style="margin:0">Quantidade<input id="eQty" type="number" min="1" value="${+i.qty || 1}" inputmode="numeric"></label>
-        <label class="fld" style="margin:0">Valor un. (R$)<input id="ePrice" type="number" min="0" step="0.01" value="${+i.price || ""}" inputmode="decimal"></label></div>${editBtns}</div>`
+        <label class="fld" style="margin:0">Valor un. (R$)<input id="ePrice" type="number" min="0" step="0.01" value="${+i.price || ""}" inputmode="decimal"></label></div>${sectorInput("editSector",i.sector)}${editBtns}</div>`
     : `<div class="li ${i.done ? "done" : ""}"><span class="num">${num.get(i.id)}.</span>
-      <input type="checkbox" class="tg" data-act="shoptoggle" data-id="${i.id}" ${i.done ? "checked" : ""}>
+      <input type="checkbox" class="tg" aria-label="${esc(i.name)}" data-act="shoptoggle" data-id="${i.id}" ${i.done ? "checked" : ""}>
       <div class="m"><b>${esc(i.name)}${+i.qty > 1 ? ` <small>× ${+i.qty}</small>` : ""}</b>${+i.price ? `<small>${brl(est(i))}</small>` : ""}</div>
       ${itemBtns(i.id)}<button class="ib" data-act="shopdel" data-id="${i.id}" aria-label="Remover">✕</button></div>`;
-  return `<div class="card"><h3>Adicionar item</h3>
-      <div class="row3"><input id="shopName" placeholder="Item (ex.: arroz)" maxlength="40" autocomplete="off"><input id="shopQty" type="number" min="1" placeholder="Qtd" inputmode="numeric"><input id="shopPrice" type="number" min="0" step="0.01" placeholder="R$ un." inputmode="decimal"></div>
-      <button class="btn" style="margin-top:8px" data-act="shopadd" id="shopAddBtn">＋ Adicionar</button></div>
-    <div class="card"><h3>Para comprar <span class="lbl" style="float:right">${open.length} ${open.length === 1 ? "item" : "itens"}${totalOpen ? ` · ${brl(totalOpen)}` : ""}</span></h3>
-      ${open.length ? open.map(row).join("") : `<div class="empty">Lista vazia. Adicione os itens acima.</div>`}</div>
-    ${done.length ? `<div class="card"><h3>No carrinho <span class="lbl" style="float:right">${done.length}${totalDone ? ` · ${brl(totalDone)}` : ""}</span></h3>${done.map(row).join("")}
+  return `<details class="card addshop" ${ui.adding || !items.length?"open":""}><summary>Adicionar item</summary>
+      <div class="row3"><input id="shopName" placeholder="Produto" maxlength="40" autocomplete="off"><input id="shopQty" type="number" min="1" placeholder="Qtd" inputmode="numeric"><input id="shopPrice" type="number" min="0" step="0.01" placeholder="R$ un." inputmode="decimal"></div>
+      ${sectorInput("sector")}<button class="btn" style="margin-top:8px" data-act="shopadd" id="shopAddBtn">＋ Adicionar</button></details>
+    <div class="card basket"><b>Faltam ${open.length} de ${items.length}</b>
+    <button data-act="pending" aria-pressed="${!!ui.onlyPending}">${ui.onlyPending?"Mostrar todos":"Só pendentes"}</button>
+    <progress max="${items.length||1}" value="${done.length}"></progress>
+    <small>Estimativa ${brl(totalOpen+totalDone)} · Carrinho ${brl(totalDone)}</small></div>
+    ${items.length ? grouped(items,row) || '<div class="card">Tudo no carrinho!</div>' : '<div class="card">Adicione o primeiro item acima.</div>'}
+    ${done.length ? `<div class="card"><h3>No carrinho · ${done.length}</h3>
       <div class="btnrow" style="margin-top:10px"><button class="btn" data-act="shopbuy">Lançar compra${totalDone ? ` (${brl(totalDone)})` : ""}</button><button class="btn ghost" data-act="shopclear">Limpar comprados</button></div></div>` : ""}`;
 }
 
