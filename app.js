@@ -527,7 +527,7 @@ document.addEventListener("click", e => {
     save(); render();
   }
   else if (a === "wishtoggle") { const i = S.wishes.find(x => x.id === el.dataset.id); i.done = !i.done; save(); render(); }
-  else if (a === "wishdel") { S.wishes = S.wishes.filter(x => x.id !== el.dataset.id); save(); render(); }
+  else if (a === "wishdel") { const i = S.wishes.find(x => x.id === el.dataset.id); if (!i || !confirm(`Excluir o desejo "${i.name}"?${couple() ? " Ele some nos dois celulares." : ""}`)) return; S.wishes = S.wishes.filter(x => x.id !== el.dataset.id); save(); render(); }
   else if (a === "wishbuy") {
     const i = S.wishes.find(x => x.id === el.dataset.id);
     ui.afterSave = () => { i.done = true; };

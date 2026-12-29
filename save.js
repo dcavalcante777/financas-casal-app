@@ -37,7 +37,7 @@ function emergencyCard(i) {
   return `<div class="card"><h3 class="who">${avatar(i)} Reserva de emergência de ${esc(name(i))}</h3>
     <div class="big">${brl(e.saved)}</div>
     <div class="bar" style="margin-top:8px"><i style="width:${e.pct * 100}%;background:${col}"></i></div>
-    ${e.target ? `<div class="gl"><small>Meta: ${brl(e.target)} ${e.byGoal ? "(definida nos cofrinhos)" : `(${emMonths()} meses de despesas)`}</small><small style="color:${col};font-weight:700">${pct(e.pct)}</small></div>`
+    ${e.target ? `<div class="gl"><small>Meta: ${brl(e.target)} ${e.byGoal ? "(definida nos cofrinhos)" : `(${emMonths()} meses de despesas)`}</small><small style="color:${toneText(col)};font-weight:700">${pct(e.pct)}</small></div>`
       : `<p class="note">Ainda sem meta: lance despesas deste mês ou defina uma meta no cofrinho para calcular.</p>`}
     <p class="note">${e.avg ? `Cobre cerca de <b>${e.months.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${e.months === 1 ? "mês" : "meses"}</b> das despesas de ${esc(name(i))} (média de ${brl(e.avg)}/mês).` : "Sem despesas recentes para calcular a cobertura."}
       ${e.pots ? "" : ` Crie um cofrinho do tipo <b>Reserva de emergência</b> para ${esc(name(i))}.`}</p></div>`;

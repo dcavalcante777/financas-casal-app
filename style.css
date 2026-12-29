@@ -31,7 +31,7 @@ main{max-width:980px;margin:0 auto;padding:14px}
 .chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .chip{border-radius:12px;padding:10px;text-align:left;font-size:12px;color:var(--mut)}
 .chip b{display:block;font-size:20px;color:var(--ink)}
-.chip.r{background:var(--rbg)}.chip.a{background:var(--abg)}.chip.n{background:#f1f5f9}
+.chip.r{background:var(--rbg)}.chip.a{background:var(--abg)}.chip.n{background:var(--bg)}
 .donutWrap{display:flex;flex-direction:column;align-items:center;gap:14px}
 .donut{width:190px;height:190px}
 .donut text{text-anchor:middle}
@@ -245,3 +245,38 @@ dialog::backdrop{background:rgba(15,23,42,.5)}
 .addshop summary{color:var(--blue);font-weight:700;cursor:pointer}
 .addshop[open] summary{margin-bottom:12px}
 .aisle .m b{font-size:16px}
+
+
+/* uso no celular: alvos de toque de 44px, campos com 16px (evita o zoom do iPhone) e avisos mais legíveis */
+:root{--amber:#9a4a00}
+input,select,.brow.edit input,.alarm select{font-size:16px}
+input:not([type=checkbox],[type=radio],[type=file]),select,.btn,.paid,.pillbtn,.seg2 button,.basket button,.ic{min-height:44px}
+.btn.sm{font-size:13px;padding:4px 12px}
+label.btn{display:inline-flex;align-items:center;justify-content:center}
+.ib,.aisle .ib,.period button{min-width:44px;min-height:44px}
+.bell{width:44px;height:44px;top:calc(9px + env(safe-area-inset-top))}
+.whoBtns{top:calc(9px + env(safe-area-inset-top))}
+.whoBtn .av{width:44px;height:44px}
+button.st{display:inline-flex;align-items:center;justify-content:flex-end;min-width:64px;min-height:44px;padding:0;margin:-4px 0 -12px;font-size:13px}
+.icons{grid-template-columns:repeat(auto-fill,minmax(44px,1fr))}
+.tg,.aisle .tg{width:28px;height:28px}
+.sw input{height:44px;top:-11px}
+.card h3>.btn.sm{margin:-13px 0 0 8px}
+.goal input{width:128px}
+.brow2 .ctl{flex-wrap:wrap}
+.li.wish{flex-wrap:wrap;row-gap:2px}
+.li.wish .m{flex-basis:calc(100% - 68px)}
+.li.wish .m+button{margin-left:auto}
+.brow.edit{flex-wrap:wrap}
+.brow.edit input[data-f=name]{flex:1 1 calc(100% - 96px)}
+.brow.edit .ib{order:1}
+.brow.edit input[data-f=amount]{order:2;flex:2 1 0;width:auto}
+.brow.edit input[data-f=day]{order:3;flex:1 1 0;width:auto}
+@media(max-width:480px){.catrow2{flex-wrap:wrap;row-gap:0}.catrow2 .m{flex-basis:calc(100% - 42px)}.catrow2 .m+*{margin-left:auto}}
+.basket progress{clear:both}
+.basket button{margin:-8px 0 8px 8px}
+@media(max-width:480px){
+  .row:has(>#wishPrio),.row:has(>#wishLink){grid-template-columns:1fr}
+  .chips{grid-template-columns:1fr}
+  .chip.n{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between}
+}

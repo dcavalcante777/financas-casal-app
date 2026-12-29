@@ -4,6 +4,8 @@
 
 const ICONS = ["🏠","🛒","💡","🚗","🩺","🎬","🍽️","🎓","✈️","🛍️","📦","💰","💵","📈","🐶","👶","📱","🎁","⛽","🧾","💳","🏋️","☕","🔧"];
 const monthName = k => monthLabel(k).split(" ")[0];
+// Cor de texto equivalente à cor de uma barra de progresso, legível em todos os temas.
+const toneText = c => ({ "#dc2626": "var(--red)", "#d97706": "var(--amber)", "#16a34a": "var(--green)", "#2563eb": "var(--blue)" })[c] || "var(--mut)";
 const isRecurring = t => !!(t.fixed || t.inst);
 
 const catBadge = (cat, who) => {
@@ -65,7 +67,7 @@ function vGoals() {
     return `<div class="card goal"><div class="h"><span class="who"><span class="cico sm" style="background:${c.color}22">${c.icon || "🏷️"}</span> ${esc(c.name)}</span>
       <input type="number" min="0" step="10" placeholder="Definir meta" data-goal="${esc(c.name)}" value="${g || ""}"></div>
       <div class="bar"><i style="width:${Math.min(100, p * 100)}%;background:${col}"></i></div>
-      <div class="gl"><small>Gastos: ${brl(s)}${g ? ` · ${p > 1 ? `<b class="neg">estourou ${brl(s - g)}</b>` : `restam ${brl(g - s)}`}` : ""}</small><small style="color:${col};font-weight:700">${g ? pct(p) : ""}</small></div>
+      <div class="gl"><small>Gastos: ${brl(s)}${g ? ` · ${p > 1 ? `<b class="neg">estourou ${brl(s - g)}</b>` : `restam ${brl(g - s)}`}` : ""}</small><small style="color:${toneText(col)};font-weight:700">${g ? pct(p) : ""}</small></div>
       <div style="text-align:center;margin-top:8px"><button class="pillbtn" data-act="goalchart" data-c="${esc(c.name)}">${open ? "Ocultar" : "Mostrar progresso mensal"}</button></div>
       ${open ? `<div style="margin-top:10px"><b style="font-size:13px">Progresso mensal</b>${chart}</div>` : ""}</div>`;
   }).join("");

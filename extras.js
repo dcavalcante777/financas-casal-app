@@ -112,7 +112,7 @@ function runNotifications() {
 }
 
 /* ---------- listas ---------- */
-const PRIO = { 1: ["Alta", "#dc2626"], 2: ["Média", "#d97706"], 3: ["Baixa", "#64748b"] };
+const PRIO = { 1: ["Alta", "var(--red)"], 2: ["Média", "var(--amber)"], 3: ["Baixa", "var(--mut)"] };
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "";
 
 function vLists() {
